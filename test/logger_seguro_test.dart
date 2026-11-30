@@ -6,6 +6,19 @@ import 'package:scei_qr/core/errors/app_exception.dart';
 import 'package:scei_qr/core/logger_seguro.dart';
 
 void main() {
+  for (final esRelease in [false, true]) {
+    test('fallo: contexto y tipo, nunca el mensaje (release=$esRelease)', () {
+      final lineas = <String>[];
+      LoggerSeguro(
+        ambiente: Ambiente.prod,
+        esRelease: esRelease,
+        salida: lineas.add,
+      ).fallo('Sincronizar', StateError('token-secreto'));
+
+      expect(lineas, ['[ERROR] Sincronizar: StateError']);
+    });
+  }
+
   late List<String> lineas;
 
   LoggerSeguro crear(Ambiente ambiente, {required bool esRelease}) =>

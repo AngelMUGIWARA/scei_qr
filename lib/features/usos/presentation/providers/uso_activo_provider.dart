@@ -40,6 +40,7 @@ class UsoActivoProvider extends ChangeNotifier {
   Uso? _usoFinalizado;
   String? _mensaje;
   bool _disposed = false;
+  int _consulta = 0;
 
   UsoActivoStatus get status => _status;
   Uso? get usoActivo => _usoActivo;
@@ -57,21 +58,27 @@ class UsoActivoProvider extends ChangeNotifier {
   Future<void> cargar() async {
     if (_status == UsoActivoStatus.finalizando) return;
 
+    // Si hay varias consultas a la vez, solo cuenta la más reciente.
+    final consulta = ++_consulta;
     _status = UsoActivoStatus.cargando;
     _mensaje = null;
     _usoFinalizado = null;
     _notificar();
 
     try {
-      _usoActivo = await obtenerUsoActivoUseCase();
+      final uso = await obtenerUsoActivoUseCase();
+      if (consulta != _consulta) return;
+      _usoActivo = uso;
       _status = _usoActivo == null
           ? UsoActivoStatus.sinUso
           : UsoActivoStatus.activo;
     } on AppException catch (error) {
+      if (consulta != _consulta) return;
       _usoActivo = null;
       _mensaje = error.message;
       _status = UsoActivoStatus.error;
     } catch (_) {
+      if (consulta != _consulta) return;
       _usoActivo = null;
       _mensaje = 'No se pudo consultar tu uso activo. Inténtalo de nuevo.';
       _status = UsoActivoStatus.error;
