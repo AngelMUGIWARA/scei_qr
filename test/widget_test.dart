@@ -3,7 +3,9 @@
 
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart' show Banner;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:scei_qr/core/config/ambiente.dart';
 import 'package:scei_qr/dominio/alta_alumno.dart';
 import 'package:scei_qr/dominio/alta_equipo.dart';
 import 'package:scei_qr/dominio/alta_tecnico.dart';
@@ -163,5 +165,30 @@ void main() {
     expect(find.text('Iniciar sesión'), findsOneWidget);
     expect(find.text('Usuario'), findsOneWidget);
     expect(find.text('Contraseña'), findsOneWidget);
+  });
+
+  // Issue #35: el banner "DEV" solo aparece cuando el ambiente lo pide.
+  SceiQrApp app(Ambiente ambiente) => SceiQrApp(
+    authRepository: FakeAuthRepository(),
+    usuariosRepository: _FakeUsuariosRepository(),
+    equiposRepository: _FakeEquiposRepository(),
+    alumnosRepository: _FakeAlumnosRepository(),
+    usosRepository: _FakeUsosRepository(),
+    ambiente: ambiente,
+  );
+
+  testWidgets('en dev se muestra el banner "DEV"', (tester) async {
+    await tester.pumpWidget(app(Ambiente.dev));
+    await tester.pumpAndSettle();
+
+    final banner = tester.widget<Banner>(find.byType(Banner));
+    expect(banner.message, 'DEV');
+  });
+
+  testWidgets('en prod no hay banner', (tester) async {
+    await tester.pumpWidget(app(Ambiente.prod));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Banner), findsNothing);
   });
 }
