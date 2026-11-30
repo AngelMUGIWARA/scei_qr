@@ -57,7 +57,7 @@ class RegistrarUsoUseCase {
     while (true) {
       await _asegurarGuardado(actual);
       final uso = await _enviar(actual);
-      if (uso == null) return const RegistroUsoResultado.pendiente();
+      if (uso == null) return RegistroUsoResultado.pendiente(actual);
 
       await _quitar(actual.idempotencyKey);
       if (uso.estaActivo) return RegistroUsoResultado.registrado(uso);
@@ -146,7 +146,8 @@ class RegistrarUsoUseCase {
     return sesion;
   }
 
-  /// El aviso se guarda por si la pantalla se cierra antes de mostrarlo.
+  /// El aviso se guarda hasta que el alumno lo vea, en esta pantalla o en el
+  /// inicio.
   Future<void> _rechazar(UsoPendiente pendiente, String motivo) async {
     try {
       await _cola.rechazar(pendiente, motivo);

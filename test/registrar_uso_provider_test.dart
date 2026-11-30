@@ -6,6 +6,7 @@ import 'package:scei_qr/dominio/equipo.dart';
 import 'package:scei_qr/dominio/uso.dart';
 import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
 import 'package:scei_qr/features/usos/domain/usecases/registrar_uso_usecase.dart';
+import 'package:scei_qr/features/usos/domain/resultado_sincronizacion.dart';
 import 'package:scei_qr/features/usos/domain/uso_pendiente.dart';
 import 'package:scei_qr/features/usos/presentation/providers/registrar_uso_provider.dart';
 
@@ -72,6 +73,16 @@ RegistrarUsoProvider _provider(
 
 void main() {
   group('RegistrarUsoProvider — HU-AL-03', () {
+    UsoPendiente guardado(String clave, {int alumnoId = 9, String? qr}) =>
+        UsoPendiente(
+          idempotencyKey: clave,
+          alumnoId: alumnoId,
+          qrToken: qr ?? 'qr-token',
+          equipoId: 12,
+          equipoIdentificador: 'LAB-PC-001',
+          creadoEn: DateTime.utc(2026, 11, 24),
+        );
+
     test('inicia en estado confirmando (pide confirmación antes de guardar)', () {
       final cola = FakeColaUsosPendientes();
       final provider = _provider(
@@ -200,6 +211,165 @@ void main() {
       });
     }
 
+    group('resultado de la sincronización con la pantalla abierta', () {
+      late StreamController<ResultadoSincronizacion> resultados;
+      late _FakeUsosRepository repo;
+      late FakeColaUsosPendientes cola;
+      late RegistrarUsoProvider provider;
+
+      setUp(() {
+        resultados = StreamController.broadcast(sync: true);
+        repo = _FakeUsosRepository(error: const NetworkException());
+        cola = FakeColaUsosPendientes();
+        provider = RegistrarUsoProvider(
+          registrarUsoUseCase: RegistrarUsoUseCase(repo, cola, sesionAlumno),
+          equipo: equipo,
+          qrToken: 'qr-token',
+          resultados: resultados.stream,
+        );
+      });
+
+      tearDown(() {
+        provider.dispose();
+        resultados.close();
+      });
+
+      ResultadoSincronizacion confirmado(UsoPendiente pendiente, {Uso? uso}) =>
+          ResultadoSincronizacion(
+            confirmados: [
+              UsoConfirmado(pendiente: pendiente, uso: uso ?? usoRegistrado),
+            ],
+          );
+
+      ResultadoSincronizacion rechazado(UsoPendiente pendiente) =>
+          ResultadoSincronizacion(
+            descartados: [
+              UsoDescartado(pendiente: pendiente, motivo: 'En uso.'),
+            ],
+          );
+
+      test('confirmado → la pantalla pasa a registrado', () async {
+        await provider.confirmar();
+        expect(provider.status, RegistroUsoStatus.pendiente);
+        var avisos = 0;
+        provider.addListener(() => avisos++);
+
+        resultados.add(confirmado(cola.items.single));
+
+        expect(provider.status, RegistroUsoStatus.registrado);
+        expect(provider.uso, same(usoRegistrado));
+        expect(avisos, greaterThan(0));
+      });
+
+      test('confirmado tras un error de servidor → registrado', () async {
+        repo.error = const ServerException();
+        await provider.confirmar();
+
+        resultados.add(confirmado(cola.items.single));
+
+        expect(provider.status, RegistroUsoStatus.registrado);
+        expect(provider.error, isNull);
+        expect(provider.reintentable, isFalse);
+      });
+
+      test('rechazado → muestra el motivo y guarda el aviso hasta salir', () async {
+        await provider.confirmar();
+        final pendiente = cola.items.single;
+        await cola.rechazar(pendiente, 'En uso.');
+
+        resultados.add(rechazado(pendiente));
+        await pumpEventQueue();
+
+        expect(provider.status, RegistroUsoStatus.error);
+        expect(provider.error, 'En uso.');
+        expect(provider.reintentable, isFalse);
+        expect(cola.rechazados, hasLength(1));
+
+        await provider.avisoVisto();
+        expect(cola.rechazados, isEmpty);
+      });
+
+      test('el resultado de otro registro no cambia la pantalla', () async {
+        await provider.confirmar();
+
+        resultados.add(confirmado(guardado('otro')));
+        resultados.add(rechazado(guardado('otro')));
+
+        expect(provider.status, RegistroUsoStatus.pendiente);
+      });
+
+      test('si llega durante un reintento propio sin red, se aplica', () async {
+        await provider.confirmar();
+        final pendiente = cola.items.single;
+        repo.espera = Completer<Uso>();
+        final reintento = provider.reintentar();
+        await pumpEventQueue();
+
+        resultados.add(confirmado(pendiente));
+        expect(provider.status, RegistroUsoStatus.registrando);
+        resultados.add(confirmado(guardado('otro')));
+        repo.espera!.completeError(const NetworkException());
+        await reintento;
+
+        expect(provider.status, RegistroUsoStatus.registrado);
+      });
+
+      test('no cambia una respuesta definitiva ya mostrada', () async {
+        await provider.confirmar();
+        final pendiente = cola.items.single;
+        resultados.add(confirmado(pendiente));
+
+        resultados.add(rechazado(pendiente));
+
+        expect(provider.status, RegistroUsoStatus.registrado);
+      });
+
+      test('un uso ya finalizado no se muestra como registrado', () async {
+        await provider.confirmar();
+        final primera = cola.items.single;
+        await cola.eliminar(primera.idempotencyKey);
+
+        resultados.add(
+          confirmado(
+            primera,
+            uso: Uso(
+              id: 4,
+              alumnoId: 9,
+              equipoId: 12,
+              inicio: DateTime.utc(2026, 11, 7),
+              fin: DateTime.utc(2026, 11, 7, 1),
+              estado: EstadoUso.finalizado,
+            ),
+          ),
+        );
+        expect(provider.status, RegistroUsoStatus.error);
+        expect(provider.reintentable, isTrue);
+
+        repo
+          ..error = null
+          ..uso = usoRegistrado;
+        await provider.reintentar();
+        expect(provider.status, RegistroUsoStatus.registrado);
+        expect(repo.clavesIdempotencia.toSet(), hasLength(2));
+      });
+
+      test('con la pantalla cerrada se ignora', () async {
+        final otro = RegistrarUsoProvider(
+          registrarUsoUseCase: RegistrarUsoUseCase(repo, cola, sesionAlumno),
+          equipo: equipo,
+          qrToken: 'qr-token',
+          resultados: resultados.stream,
+        );
+        await otro.confirmar();
+        final pendiente = cola.items.single;
+        otro.dispose();
+
+        resultados.add(confirmado(pendiente));
+
+        expect(otro.status, RegistroUsoStatus.pendiente);
+      });
+    });
+
     test('rechazo visto en pantalla no deja aviso duplicado', () async {
       final repo = _FakeUsosRepository(
         error: const ConflictException('El equipo ya está en uso.'),
@@ -211,6 +381,9 @@ void main() {
       await provider.confirmar();
 
       expect(provider.error, 'El equipo ya está en uso.');
+      expect(cola.rechazados, hasLength(1), reason: 'aún no sale');
+
+      await provider.avisoVisto();
       expect(cola.rechazados, isEmpty);
     });
 
@@ -422,16 +595,6 @@ void main() {
       expect(repo.clavesIdempotencia.single, claveGuardada);
       expect(cola.items, isEmpty);
     });
-
-    UsoPendiente guardado(String clave, {int alumnoId = 9, String? qr}) =>
-        UsoPendiente(
-          idempotencyKey: clave,
-          alumnoId: alumnoId,
-          qrToken: qr ?? 'qr-token',
-          equipoId: 12,
-          equipoIdentificador: 'LAB-PC-001',
-          creadoEn: DateTime.utc(2026, 11, 24),
-        );
 
     test('una confirmación posterior reutiliza la clave sin respuesta', () async {
       final repo = _FakeUsosRepository(uso: usoRegistrado);

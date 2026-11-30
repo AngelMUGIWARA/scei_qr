@@ -27,7 +27,7 @@ class SincronizarUsosPendientesUseCase {
 
     final pendientes = await _cola.listar(alumnoId: alumnoId);
     final descartados = <UsoDescartado>[];
-    var sincronizados = 0;
+    final confirmados = <UsoConfirmado>[];
     var fallidos = 0;
     var interrumpido = false;
 
@@ -41,13 +41,13 @@ class SincronizarUsosPendientesUseCase {
       }
 
       try {
-        await _repository.iniciarUso(
+        final uso = await _repository.iniciarUso(
           pendiente.qrToken,
           accessToken: sesion.token,
           idempotencyKey: pendiente.idempotencyKey,
         );
         await _quitar(pendiente);
-        sincronizados++;
+        confirmados.add(UsoConfirmado(pendiente: pendiente, uso: uso));
       } on NetworkException {
         // Sin conexión: se conserva la cola y se reintenta al reconectar.
         interrumpido = true;
@@ -77,7 +77,7 @@ class SincronizarUsosPendientesUseCase {
     }
 
     return ResultadoSincronizacion(
-      sincronizados: sincronizados,
+      confirmados: confirmados,
       fallidos: fallidos,
       descartados: descartados,
       interrumpido: interrumpido,

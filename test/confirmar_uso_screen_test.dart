@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -183,6 +186,74 @@ void main() {
 
       expect(repo.tokens, hasLength(2));
       expect(cola.items, isEmpty);
+      expect(find.byKey(const Key('confirmar_uso_registrado')), findsOneWidget);
+      expect(find.byKey(const Key('confirmar_uso_pendiente')), findsNothing);
+    });
+
+    testWidgets('rechazo en segundo plano: se muestra y al salir no se repite', (
+      tester,
+    ) async {
+      final repo = _FakeUsosRepository(error: const NetworkException());
+      final cola = FakeColaUsosPendientes();
+      final red = StreamController<List<ConnectivityResult>>(sync: true);
+      addTearDown(red.close);
+      final sincronizacion = SincronizacionUsosProvider(
+        sincronizarUseCase: SincronizarUsosPendientesUseCase(
+          repo,
+          cola,
+          sesionAlumno,
+        ),
+        cola: cola,
+        cambiosConectividad: red.stream,
+      )..iniciar();
+      addTearDown(sincronizacion.dispose);
+      await sincronizacion.cambiarAlumno(9);
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: sincronizacion,
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ConfirmarUsoScreen(
+                        equipo: equipo,
+                        qrToken: 'qr-token',
+                        registrarUsoUseCase: RegistrarUsoUseCase(
+                          repo,
+                          cola,
+                          sesionAlumno,
+                        ),
+                      ),
+                    ),
+                  ),
+                  child: const Text('abrir'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('abrir'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirmar_uso_confirmar')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('confirmar_uso_pendiente')), findsOneWidget);
+
+      repo.error = const ConflictException('El equipo ya está en uso.');
+      red.add([ConnectivityResult.wifi]);
+      await tester.pumpAndSettle();
+
+      expect(find.text('El equipo ya está en uso.'), findsOneWidget);
+      expect(find.byKey(const Key('confirmar_uso_reintentar')), findsNothing);
+      expect(sincronizacion.descartados, hasLength(1));
+
+      await tester.tap(find.byKey(const Key('confirmar_uso_volver')));
+      await tester.pumpAndSettle();
+
+      expect(cola.rechazados, isEmpty);
+      expect(sincronizacion.descartados, isEmpty);
     });
 
     testWidgets('conflicto 409 muestra el mensaje sin botón de reintentar', (

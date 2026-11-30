@@ -1,4 +1,13 @@
+import '../../../../dominio/uso.dart';
 import 'uso_pendiente.dart';
+
+/// Pendiente que el servidor confirmó.
+class UsoConfirmado {
+  const UsoConfirmado({required this.pendiente, required this.uso});
+
+  final UsoPendiente pendiente;
+  final Uso uso;
+}
 
 /// Pendiente que el servidor rechazó de forma definitiva.
 class UsoDescartado {
@@ -11,14 +20,16 @@ class UsoDescartado {
 /// Resumen de una ejecución de sincronización de usos pendientes.
 class ResultadoSincronizacion {
   const ResultadoSincronizacion({
-    this.sincronizados = 0,
+    this.confirmados = const [],
     this.fallidos = 0,
     this.descartados = const [],
     this.interrumpido = false,
   });
 
   /// Pendientes confirmados por el servidor.
-  final int sincronizados;
+  final List<UsoConfirmado> confirmados;
+
+  int get sincronizados => confirmados.length;
 
   /// Pendientes que fallaron por un error transitorio y siguen en la cola.
   final int fallidos;

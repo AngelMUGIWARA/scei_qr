@@ -33,13 +33,13 @@ class ConfirmarUsoScreen extends StatelessWidget {
               context.read<ColaUsosPendientesRepository>(),
               sesionDeAlumno(context.read<AuthProvider>()),
             );
+        final sincronizacion = context.read<SincronizacionUsosProvider?>();
         return RegistrarUsoProvider(
           registrarUsoUseCase: useCase,
           equipo: equipo,
           qrToken: qrToken,
-          alCambiarCola: context
-              .read<SincronizacionUsosProvider?>()
-              ?.colaCambiada,
+          alCambiarCola: sincronizacion?.colaCambiada,
+          resultados: sincronizacion?.resultados,
         );
       },
       child: const _ConfirmarUsoBody(),
@@ -54,9 +54,14 @@ class _ConfirmarUsoBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<RegistrarUsoProvider>();
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Confirmar uso')),
-      body: _contenido(context, provider),
+    return PopScope<Object?>(
+      onPopInvokedWithResult: (salio, _) {
+        if (salio) provider.avisoVisto();
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Confirmar uso')),
+        body: _contenido(context, provider),
+      ),
     );
   }
 

@@ -1,4 +1,5 @@
 import '../../../../dominio/uso.dart';
+import 'uso_pendiente.dart';
 
 enum EstadoRegistroUso { registrado, pendiente }
 
@@ -9,14 +10,19 @@ enum EstadoRegistroUso { registrado, pendiente }
 /// guardado localmente para sincronizarse después.
 class RegistroUsoResultado {
   const RegistroUsoResultado.registrado(this.uso)
-    : estado = EstadoRegistroUso.registrado;
+    : estado = EstadoRegistroUso.registrado,
+      pendiente = null;
 
-  const RegistroUsoResultado.pendiente()
+  const RegistroUsoResultado.pendiente(this.pendiente)
     : estado = EstadoRegistroUso.pendiente,
       uso = null;
 
   final EstadoRegistroUso estado;
   final Uso? uso;
+
+  /// Registro que quedó en la cola; su clave identifica el resultado cuando se
+  /// sincronice.
+  final UsoPendiente? pendiente;
 
   bool get esPendiente => estado == EstadoRegistroUso.pendiente;
 }

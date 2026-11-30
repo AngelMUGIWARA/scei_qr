@@ -39,6 +39,12 @@ class SincronizacionUsosProvider extends ChangeNotifier {
 
   bool get sincronizando => _sincronizando;
 
+  final _resultados = StreamController<ResultadoSincronizacion>.broadcast();
+
+  /// Lo que respondió el servidor en cada pasada, para quien siga mostrando
+  /// alguno de esos registros.
+  Stream<ResultadoSincronizacion> get resultados => _resultados.stream;
+
   void iniciar() {
     if (_suscripcion != null) return;
     try {
@@ -125,7 +131,8 @@ class SincronizacionUsosProvider extends ChangeNotifier {
       _repetir = false;
       if (_alumnoId == null) break;
       try {
-        await sincronizarUseCase();
+        final resultado = await sincronizarUseCase();
+        if (!_disposed) _resultados.add(resultado);
       } catch (_) {
         // La cola sigue guardada; se reintenta con la siguiente señal.
       }
@@ -159,6 +166,7 @@ class SincronizacionUsosProvider extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _suscripcion?.cancel();
+    _resultados.close();
     super.dispose();
   }
 }
