@@ -246,6 +246,78 @@ void main() {
       respuestaPerdida.complete(http.Response('{}', 500));
     });
 
+    group('reintento manual sin conexión conserva fecha e intentos', () {
+      late ColaUsosPendientesRepositoryImpl cola;
+      late RegistrarUsoUseCase registrar;
+      final primera = DateTime.utc(2026, 11, 24, 10);
+
+      setUp(() async {
+        SharedPreferences.setMockInitialValues({});
+        cola = ColaUsosPendientesRepositoryImpl(
+          SharedPreferencesColaUsosLocalDataSource(),
+        );
+        registrar = RegistrarUsoUseCase(
+          UsosRepositoryImpl(
+            _http(MockClient((_) async => throw http.ClientException('x'))),
+          ),
+          cola,
+          sesionAlumno,
+        );
+        await registrar(
+          await registrar.preparar(
+            qrToken: 'token-valido',
+            equipo: _equipo,
+            alumnoId: 9,
+            ahora: primera,
+          ),
+        );
+        // La sincronización acumuló intentos fallidos.
+        await cola.guardar((await cola.listar()).single.copyWith(intentos: 3));
+      });
+
+      Future<void> seConserva() async {
+        final guardado = (await cola.listar()).single;
+        expect(guardado.creadoEn, primera);
+        expect(guardado.intentos, 3);
+      }
+
+      test('desde una confirmación nueva', () async {
+        await registrar(
+          await registrar.preparar(
+            qrToken: 'token-valido',
+            equipo: _equipo,
+            alumnoId: 9,
+            ahora: primera.add(const Duration(hours: 2)),
+          ),
+        );
+        await seConserva();
+      });
+
+      test('desde la misma pantalla, con una copia anterior', () async {
+        final copia = (await cola.listar()).single.copyWith(intentos: 0);
+        await registrar(copia);
+        await seConserva();
+      });
+
+      test('tras un rechazo que se vuelve a intentar', () async {
+        final copia = (await cola.listar()).single.copyWith(intentos: 0);
+        await cola.rechazar(copia, 'En uso.');
+        await registrar(copia);
+        await seConserva();
+      });
+
+      test('guardar un registro nuevo con la misma clave', () async {
+        final actual = (await cola.listar()).single;
+        await cola.guardar(
+          actual.copyWith(
+            creadoEn: primera.add(const Duration(hours: 2)),
+            intentos: 0,
+          ),
+        );
+        await seConserva();
+      });
+    });
+
     testWidgets('la sincronización reenvía el pendiente con su clave original', (
       tester,
     ) async {

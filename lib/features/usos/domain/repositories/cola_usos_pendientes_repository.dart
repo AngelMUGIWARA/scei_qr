@@ -12,6 +12,7 @@ abstract class ColaUsosPendientesRepository {
   Future<List<UsoPendiente>> listar({int? alumnoId});
 
   /// Inserta o actualiza un pendiente según su [UsoPendiente.idempotencyKey].
+  /// Al actualizar conserva su fecha original y no reduce sus intentos.
   Future<void> guardar(UsoPendiente pendiente);
 
   Future<void> eliminar(String idempotencyKey);

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../../domain/repositories/cola_usos_pendientes_repository.dart';
 import '../../domain/resultado_sincronizacion.dart';
 import '../../domain/uso_pendiente.dart';
@@ -86,9 +88,24 @@ class ColaUsosPendientesRepositoryImpl implements ColaUsosPendientesRepository {
       if (indice == -1) {
         modelos.add(modelo);
       } else {
-        modelos[indice] = modelo;
+        modelos[indice] = _conHistorial(modelo, modelos[indice]);
       }
     });
+  }
+
+  /// Actualizar un registro no cambia cuándo se creó ni reduce sus intentos,
+  /// aunque quien lo guarda tenga una copia anterior.
+  UsoPendienteModel _conHistorial(
+    UsoPendienteModel nuevo,
+    UsoPendienteModel previo,
+  ) {
+    return UsoPendienteModel.fromEntity(
+      nuevo.toEntity().copyWith(
+        creadoEn: previo.creadoEn,
+        intentos: max(nuevo.intentos, previo.intentos),
+      ),
+      motivoRechazo: nuevo.motivoRechazo,
+    );
   }
 
   Future<void> _modificar(void Function(List<UsoPendienteModel>) cambio) {
