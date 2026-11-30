@@ -1,4 +1,4 @@
-package com.example.scei_qr
+package mx.edu.utez.sceiqr
 
 import io.flutter.embedding.android.FlutterActivity
 
