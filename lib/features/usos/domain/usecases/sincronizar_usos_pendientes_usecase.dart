@@ -62,7 +62,7 @@ class SincronizarUsosPendientesUseCase {
       } on AppException catch (error) {
         // 400/403/404/409/422: rechazo definitivo. Un 409 nunca es "ya estaba
         // registrado": con la misma clave el servidor devuelve ese uso.
-        if (await _quitar(pendiente)) {
+        if (await _rechazar(pendiente, error.message)) {
           descartados.add(
             UsoDescartado(pendiente: pendiente, motivo: error.message),
           );
@@ -84,11 +84,19 @@ class SincronizarUsosPendientesUseCase {
     );
   }
 
-  /// `false` si no se pudo borrar del dispositivo; al reenviarlo, la clave
-  /// evita que se duplique.
-  Future<bool> _quitar(UsoPendiente pendiente) async {
+  Future<void> _quitar(UsoPendiente pendiente) async {
     try {
       await _cola.eliminar(pendiente.idempotencyKey);
+    } on PersistenciaException {
+      // Sigue en la cola; al reenviarlo, la clave evita que se duplique.
+    }
+  }
+
+  /// Cambia el pendiente por su aviso, que se conserva hasta que el alumno lo
+  /// vea. `false` si no se pudo escribir en el dispositivo.
+  Future<bool> _rechazar(UsoPendiente pendiente, String motivo) async {
+    try {
+      await _cola.rechazar(pendiente, motivo);
       return true;
     } on PersistenciaException {
       return false;

@@ -86,9 +86,18 @@ class RegistrarUsoProvider extends ChangeNotifier {
       _error = error.message;
       _reintentable = true;
       _status = RegistroUsoStatus.error;
+    } on AuthException catch (error) {
+      _error = error.message;
+      _status = RegistroUsoStatus.error;
     } on AppException catch (error) {
       _error = error.message;
       _status = RegistroUsoStatus.error;
+      _notificar();
+      // Si la pantalla ya se cerró, el aviso queda para el inicio.
+      final pendiente = _pendiente;
+      if (!_disposed && pendiente != null) {
+        await registrarUsoUseCase.avisoMostrado(pendiente);
+      }
     } catch (_) {
       _error = 'No se pudo registrar el uso. Inténtalo de nuevo.';
       _reintentable = true;

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../../../core/errors/app_exception.dart';
 import '../../domain/repositories/cola_usos_pendientes_repository.dart';
 import '../../domain/resultado_sincronizacion.dart';
 import '../../domain/usecases/sincronizar_usos_pendientes_usecase.dart';
@@ -32,7 +33,8 @@ class SincronizacionUsosProvider extends ChangeNotifier {
   /// Pendientes del alumno con sesión iniciada.
   List<UsoPendiente> get pendientes => _pendientes;
 
-  /// Registros rechazados por el servidor que el alumno aún no ha visto.
+  /// Registros rechazados por el servidor que el alumno aún no ha visto. Viven
+  /// en la cola persistente: no se pierden al reiniciar ni al cambiar de cuenta.
   List<UsoDescartado> get descartados => _descartados;
 
   bool get sincronizando => _sincronizando;
@@ -60,7 +62,9 @@ class SincronizacionUsosProvider extends ChangeNotifier {
     _descartados = const [];
     _notificar();
 
-    if (alumnoId != null) await sincronizar();
+    if (alumnoId == null) return;
+    await _recargar();
+    await sincronizar();
   }
 
   void _alCambiarConectividad(List<ConnectivityResult> resultados) {
@@ -72,12 +76,24 @@ class SincronizacionUsosProvider extends ChangeNotifier {
 
   Future<void> actualizarPendientes() async {
     final alumnoId = _alumnoId;
-    final lista = alumnoId == null
-        ? const <UsoPendiente>[]
-        : await cola.listar(alumnoId: alumnoId);
+    var pendientes = const <UsoPendiente>[];
+    var descartados = const <UsoDescartado>[];
+    if (alumnoId != null) {
+      pendientes = await cola.listar(alumnoId: alumnoId);
+      descartados = await cola.listarRechazados(alumnoId: alumnoId);
+    }
     if (alumnoId != _alumnoId) return;
-    _pendientes = lista;
+    _pendientes = pendientes;
+    _descartados = descartados;
     _notificar();
+  }
+
+  Future<void> _recargar() async {
+    try {
+      await actualizarPendientes();
+    } catch (_) {
+      // Se conserva lo último mostrado.
+    }
   }
 
   Future<void> sincronizar() async {
@@ -94,28 +110,31 @@ class SincronizacionUsosProvider extends ChangeNotifier {
     try {
       do {
         _repetir = false;
-        final alumnoId = _alumnoId;
-        if (alumnoId == null) break;
-        final resultado = await sincronizarUseCase();
-        if (alumnoId == _alumnoId && resultado.descartados.isNotEmpty) {
-          _descartados = [..._descartados, ...resultado.descartados];
-        }
+        if (_alumnoId == null) break;
+        await sincronizarUseCase();
       } while (_repetir && !_disposed);
     } catch (_) {
       // La cola sigue guardada; se reintenta con la siguiente señal.
     } finally {
       _sincronizando = false;
-      try {
-        await actualizarPendientes();
-      } catch (_) {}
+      await _recargar();
       _notificar();
     }
   }
 
-  /// El alumno ya vio los registros rechazados.
-  void descartarAvisos() {
-    _descartados = const [];
-    _notificar();
+  /// El alumno ya vio los avisos mostrados. Si no se pueden borrar del
+  /// dispositivo, siguen visibles.
+  Future<void> descartarAvisos() async {
+    final vistos = [
+      for (final descartado in _descartados)
+        descartado.pendiente.idempotencyKey,
+    ];
+    try {
+      await cola.olvidarRechazos(vistos);
+    } on PersistenciaException {
+      return;
+    }
+    await _recargar();
   }
 
   void _notificar() {

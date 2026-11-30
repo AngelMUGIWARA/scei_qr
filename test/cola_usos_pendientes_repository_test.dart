@@ -178,6 +178,52 @@ void main() {
       });
     }
 
+    test('rechazar cambia el pendiente por su aviso y sobrevive al reinicio', () async {
+      final disco = <String, String>{};
+      final repo = _repoCon(_PrefsConFallo(disco));
+      await repo.guardar(_pendiente('a'));
+      await repo.guardar(_pendiente('b'));
+
+      await repo.rechazar(_pendiente('a'), 'El equipo ya está en uso.');
+
+      final reinicio = _repoCon(_PrefsConFallo(disco));
+      expect((await reinicio.listar()).single.idempotencyKey, 'b');
+      expect(await reinicio.contar(), 1);
+      final aviso = (await reinicio.listarRechazados(alumnoId: 9)).single;
+      expect(aviso.pendiente.idempotencyKey, 'a');
+      expect(aviso.motivo, 'El equipo ya está en uso.');
+      expect(await reinicio.listarRechazados(alumnoId: 7), isEmpty);
+    });
+
+    test('si no se puede guardar el aviso, el pendiente no se pierde', () async {
+      final disco = <String, String>{};
+      final prefs = _PrefsConFallo(disco);
+      final repo = _repoCon(prefs);
+      await repo.guardar(_pendiente('a'));
+
+      prefs.falla = true;
+      await expectLater(
+        repo.rechazar(_pendiente('a'), 'motivo'),
+        throwsA(isA<PersistenciaException>()),
+      );
+
+      final reinicio = _repoCon(_PrefsConFallo(disco));
+      expect((await reinicio.listar()).single.idempotencyKey, 'a');
+      expect(await reinicio.listarRechazados(alumnoId: 9), isEmpty);
+    });
+
+    test('olvidar avisos no borra pendientes', () async {
+      final repo = _repo();
+      await repo.guardar(_pendiente('a'));
+      await repo.guardar(_pendiente('b'));
+      await repo.rechazar(_pendiente('b'), 'motivo');
+
+      await repo.olvidarRechazos(['a', 'b']);
+
+      expect((await repo.listar()).single.idempotencyKey, 'a');
+      expect(await repo.listarRechazados(alumnoId: 9), isEmpty);
+    });
+
     test('un fallo de escritura no bloquea la siguiente', () async {
       final prefs = _PrefsConFallo({})..falla = true;
       final repo = _repoCon(prefs);

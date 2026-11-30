@@ -2,6 +2,7 @@ import 'package:scei_qr/core/errors/app_exception.dart';
 import 'package:scei_qr/dominio/rol.dart';
 import 'package:scei_qr/dominio/sesion.dart';
 import 'package:scei_qr/features/usos/domain/repositories/cola_usos_pendientes_repository.dart';
+import 'package:scei_qr/features/usos/domain/resultado_sincronizacion.dart';
 import 'package:scei_qr/features/usos/domain/uso_pendiente.dart';
 
 /// Sesión vigente de un alumno; el token identifica a su dueño.
@@ -20,6 +21,7 @@ class FakeColaUsosPendientes implements ColaUsosPendientesRepository {
     : _items = [...?iniciales];
 
   final List<UsoPendiente> _items;
+  final List<UsoDescartado> rechazados = [];
 
   /// Simula que el dispositivo no puede escribir.
   bool fallaEscritura = false;
@@ -53,4 +55,25 @@ class FakeColaUsosPendientes implements ColaUsosPendientesRepository {
   Future<List<UsoPendiente>> listar({int? alumnoId}) async => _items
       .where((item) => alumnoId == null || item.alumnoId == alumnoId)
       .toList();
+
+  @override
+  Future<void> rechazar(UsoPendiente pendiente, String motivo) async {
+    if (fallaEscritura) throw const PersistenciaException();
+    _items.removeWhere(
+      (item) => item.idempotencyKey == pendiente.idempotencyKey,
+    );
+    rechazados.add(UsoDescartado(pendiente: pendiente, motivo: motivo));
+  }
+
+  @override
+  Future<List<UsoDescartado>> listarRechazados({required int alumnoId}) async =>
+      rechazados.where((r) => r.pendiente.alumnoId == alumnoId).toList();
+
+  @override
+  Future<void> olvidarRechazos(Iterable<String> idempotencyKeys) async {
+    if (fallaEscritura) throw const PersistenciaException();
+    rechazados.removeWhere(
+      (r) => idempotencyKeys.contains(r.pendiente.idempotencyKey),
+    );
+  }
 }

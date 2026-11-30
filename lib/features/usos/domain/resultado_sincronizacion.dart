@@ -23,8 +23,8 @@ class ResultadoSincronizacion {
   /// Pendientes que fallaron por un error transitorio y siguen en la cola.
   final int fallidos;
 
-  /// Pendientes rechazados (equipo ocupado, dado de baja…) que salieron de la
-  /// cola sin registrarse: hay que informarlo al alumno.
+  /// Pendientes rechazados (equipo ocupado, dado de baja…): ya no se envían y
+  /// su aviso queda guardado hasta que el alumno lo vea.
   final List<UsoDescartado> descartados;
 
   /// `true` si se detuvo por falta de conexión o de sesión válida.

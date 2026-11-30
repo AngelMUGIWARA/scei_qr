@@ -172,6 +172,50 @@ void main() {
       expect(cola.items, isEmpty);
     });
 
+    test('rechazo visto en pantalla no deja aviso duplicado', () async {
+      final repo = _FakeUsosRepository(
+        error: const ConflictException('El equipo ya está en uso.'),
+      );
+      final cola = FakeColaUsosPendientes();
+      final provider = _provider(repo, cola);
+      addTearDown(provider.dispose);
+
+      await provider.confirmar();
+
+      expect(provider.error, 'El equipo ya está en uso.');
+      expect(cola.rechazados, isEmpty);
+    });
+
+    test('rechazo con la pantalla ya cerrada queda como aviso', () async {
+      final repo = _FakeUsosRepository()..espera = Completer<Uso>();
+      final cola = FakeColaUsosPendientes();
+      final provider = _provider(repo, cola);
+
+      final envio = provider.confirmar();
+      await pumpEventQueue();
+      provider.dispose();
+      repo.espera!.completeError(
+        const ConflictException('El equipo ya está en uso.'),
+      );
+      await envio;
+
+      expect(cola.items, isEmpty);
+      expect(cola.rechazados.single.motivo, 'El equipo ya está en uso.');
+    });
+
+    test('sesión expirada conserva el registro en la cola', () async {
+      final repo = _FakeUsosRepository(error: const AuthException('Expiró.'));
+      final cola = FakeColaUsosPendientes();
+      final provider = _provider(repo, cola);
+      addTearDown(provider.dispose);
+
+      await provider.confirmar();
+
+      expect(provider.error, 'Expiró.');
+      expect(cola.items, hasLength(1));
+      expect(cola.rechazados, isEmpty);
+    });
+
     test('sin poder guardar no envía, lo informa y se reintenta', () async {
       final repo = _FakeUsosRepository(error: const NetworkException());
       final cola = FakeColaUsosPendientes()..fallaEscritura = true;

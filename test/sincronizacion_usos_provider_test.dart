@@ -137,6 +137,91 @@ void main() {
       expect(provider.descartados, isEmpty);
       expect(provider.pendientes, isEmpty);
     });
+
+    SincronizacionUsosProvider reiniciar() {
+      final nuevo = SincronizacionUsosProvider(
+        sincronizarUseCase: SincronizarUsosPendientesUseCase(
+          repo,
+          cola,
+          () => alumno == null ? null : sesionAlumno(alumno!),
+        ),
+        cola: cola,
+        cambiosConectividad: const Stream.empty(),
+      );
+      addTearDown(nuevo.dispose);
+      return nuevo;
+    }
+
+    test('el aviso sobrevive al reinicio hasta que el alumno lo ve', () async {
+      repo.error = const ConflictException('El equipo ya está en uso.');
+      await entrar(9);
+
+      final reabierta = reiniciar();
+      await reabierta.cambiarAlumno(9);
+      expect(
+        reabierta.descartados.single.motivo,
+        'El equipo ya está en uso.',
+      );
+      expect(repo.claves, ['a'], reason: 'un rechazado no se reenvía');
+
+      await reabierta.descartarAvisos();
+      expect(reabierta.descartados, isEmpty);
+
+      final otraVez = reiniciar();
+      await otraVez.cambiarAlumno(9);
+      expect(otraVez.descartados, isEmpty);
+    });
+
+    test('el aviso espera a su dueño si cambia la cuenta', () async {
+      repo.error = const ConflictException('El equipo ya está en uso.');
+      await entrar(9);
+
+      repo.error = const NetworkException();
+      await entrar(7);
+      expect(provider.descartados, isEmpty);
+
+      await entrar(9);
+      expect(provider.descartados.single.pendiente.alumnoId, 9);
+    });
+
+    test('cambiar de cuenta durante el envío no pierde el rechazo', () async {
+      repo
+        ..espera = Completer<void>()
+        ..error = const ConflictException('El equipo ya está en uso.');
+      final primera = entrar(9);
+      await pumpEventQueue();
+      final salida = entrar(null);
+      repo.espera!.complete();
+      await Future.wait([primera, salida]);
+      expect(provider.descartados, isEmpty);
+
+      await entrar(9);
+
+      expect(provider.descartados.single.pendiente.idempotencyKey, 'a');
+    });
+
+    test('el aviso se ve aunque la sincronización siga en curso', () async {
+      await cola.rechazar(_pendiente('r'), 'motivo');
+      repo.espera = Completer<void>();
+
+      final sesion = entrar(9);
+      await pumpEventQueue();
+
+      expect(provider.sincronizando, isTrue);
+      expect(provider.descartados.single.motivo, 'motivo');
+      repo.espera!.complete();
+      await sesion;
+    });
+
+    test('si no se puede borrar el aviso, sigue visible', () async {
+      await cola.rechazar(_pendiente('r'), 'motivo');
+      await entrar(9);
+
+      cola.fallaEscritura = true;
+      await provider.descartarAvisos();
+
+      expect(provider.descartados, hasLength(1));
+    });
   });
 
   group('UsosPendientesCard — HU-AL-03', () {

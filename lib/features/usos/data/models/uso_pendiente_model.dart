@@ -9,9 +9,13 @@ class UsoPendienteModel {
     required this.equipoIdentificador,
     required this.creadoEn,
     required this.intentos,
+    this.motivoRechazo,
   });
 
-  factory UsoPendienteModel.fromEntity(UsoPendiente pendiente) {
+  factory UsoPendienteModel.fromEntity(
+    UsoPendiente pendiente, {
+    String? motivoRechazo,
+  }) {
     return UsoPendienteModel(
       idempotencyKey: pendiente.idempotencyKey,
       alumnoId: pendiente.alumnoId,
@@ -20,6 +24,7 @@ class UsoPendienteModel {
       equipoIdentificador: pendiente.equipoIdentificador,
       creadoEn: pendiente.creadoEn,
       intentos: pendiente.intentos,
+      motivoRechazo: motivoRechazo,
     );
   }
 
@@ -46,6 +51,7 @@ class UsoPendienteModel {
     }
 
     final intentos = json['intentos'];
+    final motivoRechazo = json['motivoRechazo'];
     return UsoPendienteModel(
       idempotencyKey: idempotencyKey,
       alumnoId: alumnoId.toInt(),
@@ -54,6 +60,7 @@ class UsoPendienteModel {
       equipoIdentificador: equipoIdentificador,
       creadoEn: fecha,
       intentos: intentos is num ? intentos.toInt() : 0,
+      motivoRechazo: motivoRechazo is String ? motivoRechazo : null,
     );
   }
 
@@ -65,6 +72,10 @@ class UsoPendienteModel {
   final DateTime creadoEn;
   final int intentos;
 
+  /// Si existe, el servidor lo rechazó: ya no se envía y solo se conserva
+  /// hasta que el alumno vea el aviso.
+  final String? motivoRechazo;
+
   Map<String, dynamic> toJson() => {
     'idempotencyKey': idempotencyKey,
     'alumnoId': alumnoId,
@@ -73,6 +84,7 @@ class UsoPendienteModel {
     'equipoIdentificador': equipoIdentificador,
     'creadoEn': creadoEn.toIso8601String(),
     'intentos': intentos,
+    if (motivoRechazo != null) 'motivoRechazo': motivoRechazo,
   };
 
   UsoPendiente toEntity() => UsoPendiente(

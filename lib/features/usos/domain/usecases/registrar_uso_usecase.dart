@@ -76,6 +76,15 @@ class RegistrarUsoUseCase {
     }
   }
 
+  /// El alumno ya vio en pantalla por qué se rechazó [pendiente].
+  Future<void> avisoMostrado(UsoPendiente pendiente) async {
+    try {
+      await _cola.olvidarRechazos([pendiente.idempotencyKey]);
+    } on PersistenciaException {
+      // El aviso también se verá en el inicio.
+    }
+  }
+
   /// Devuelve `null` si no hubo conexión: el registro queda en la cola.
   Future<Uso?> _enviar(UsoPendiente pendiente) async {
     final sesion = _sesionDe(pendiente.alumnoId);
@@ -92,9 +101,9 @@ class RegistrarUsoUseCase {
       rethrow;
     } on AuthException {
       rethrow;
-    } on AppException {
+    } on AppException catch (error) {
       // 400/403/404/409/422: el servidor lo rechazó; no tiene caso reenviarlo.
-      await _quitar(pendiente.idempotencyKey);
+      await _rechazar(pendiente, error.message);
       rethrow;
     }
   }
@@ -135,6 +144,15 @@ class RegistrarUsoUseCase {
     final sesion = _sesionActual();
     if (sesion == null || sesion.usuarioId != alumnoId) throw _sesionExpirada;
     return sesion;
+  }
+
+  /// El aviso se guarda por si la pantalla se cierra antes de mostrarlo.
+  Future<void> _rechazar(UsoPendiente pendiente, String motivo) async {
+    try {
+      await _cola.rechazar(pendiente, motivo);
+    } on PersistenciaException {
+      // Sigue en la cola: se reenviará y el servidor volverá a responder.
+    }
   }
 
   Future<void> _quitar(String idempotencyKey) async {
