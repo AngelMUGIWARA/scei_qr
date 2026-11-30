@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
+import 'core/config/ambiente.dart';
 import 'core/config/app_config.dart';
+import 'core/logger_seguro.dart';
 import 'core/storage/secure_storage_service.dart';
 import 'features/alumnos/data/datasources/http_alumnos_data_source.dart';
 import 'features/alumnos/data/repositories/alumnos_repository_impl.dart';
@@ -35,6 +37,12 @@ import 'features/usuarios/domain/repositories/usuarios_repository.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Issue #35: resuelve el ambiente y la URL base (falla aquí si son
+  // inválidos) y deja una sola línea de arranque.
+  LoggerSeguro().info(
+    'Ambiente: ${Ambiente.actual.nombre} · API: ${AppConfig.apiBaseUrl}',
+  );
 
   // Ensamblado de dependencias.
   final storage = SecureStorageService();
@@ -110,6 +118,7 @@ class SceiQrApp extends StatelessWidget {
     required this.alumnosRepository,
     required this.usosRepository,
     required this.colaUsosPendientes,
+    this.ambiente,
   });
 
   final AuthRepository authRepository;
@@ -119,8 +128,13 @@ class SceiQrApp extends StatelessWidget {
   final UsosRepository usosRepository;
   final ColaUsosPendientesRepository colaUsosPendientes;
 
+  /// Ambiente para el banner; por defecto [Ambiente.actual].
+  final Ambiente? ambiente;
+
   @override
   Widget build(BuildContext context) {
+    final ambienteApp = ambiente ?? Ambiente.actual;
+
     return MultiProvider(
       providers: [
         Provider<AuthRepository>.value(value: authRepository),
@@ -163,6 +177,17 @@ class SceiQrApp extends StatelessWidget {
       child: MaterialApp(
         title: 'SCEI QR',
         debugShowCheckedModeBanner: false,
+        // Issue #35: banner "DEV" solo en ambientes con mostrarBanner.
+        builder: ambienteApp.mostrarBanner
+            ? (context, child) => Banner(
+                message: ambienteApp.textoBanner,
+                location: BannerLocation.topEnd,
+                color: ambienteApp.color,
+                textDirection: TextDirection.ltr,
+                layoutDirection: TextDirection.ltr,
+                child: child ?? const SizedBox.shrink(),
+              )
+            : null,
         theme: ThemeData(
           colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
           useMaterial3: true,

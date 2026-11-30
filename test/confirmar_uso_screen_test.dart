@@ -16,6 +16,13 @@ import 'package:scei_qr/features/usos/presentation/screens/confirmar_uso_screen.
 import 'fakes_usos.dart';
 
 class _FakeUsosRepository implements UsosRepository {
+  // HU-AL-04: no se usa en estas pruebas.
+  @override
+  Future<Uso?> obtenerUsoActivo() async => null;
+
+  @override
+  Future<Uso> finalizarUso(int usoId) async => throw UnimplementedError();
+
   _FakeUsosRepository({this.uso, this.error});
 
   Uso? uso;

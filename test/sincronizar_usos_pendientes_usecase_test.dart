@@ -8,6 +8,13 @@ import 'package:scei_qr/features/usos/domain/uso_pendiente.dart';
 import 'fakes_usos.dart';
 
 class _FakeUsosRepository implements UsosRepository {
+  // HU-AL-04: no se usa en estas pruebas.
+  @override
+  Future<Uso?> obtenerUsoActivo() async => null;
+
+  @override
+  Future<Uso> finalizarUso(int usoId) async => throw UnimplementedError();
+
   _FakeUsosRepository({this.errorPorToken = const {}});
 
   final Map<String, Object> errorPorToken;

@@ -3,8 +3,9 @@
 
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show Key;
+import 'package:flutter/material.dart' show Banner, Key;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:scei_qr/core/config/ambiente.dart';
 import 'package:scei_qr/dominio/alta_alumno.dart';
 import 'package:scei_qr/dominio/alta_equipo.dart';
 import 'package:scei_qr/dominio/alta_tecnico.dart';
@@ -106,6 +107,13 @@ class _FakeUsuariosRepository implements UsuariosRepository {
 }
 
 class _FakeUsosRepository implements UsosRepository {
+  // HU-AL-04: no se usa en estas pruebas.
+  @override
+  Future<Uso?> obtenerUsoActivo() async => null;
+
+  @override
+  Future<Uso> finalizarUso(int usoId) async => throw UnimplementedError();
+
   @override
   Future<Uso> iniciarUso(
     String qrToken, {
@@ -199,5 +207,31 @@ void main() {
     expect(find.byKey(const Key('usos_pendientes_reintentar')), findsOneWidget);
     expect(find.text('PC-PROPIA'), findsOneWidget);
     expect(find.text('PC-AJENA'), findsNothing);
+  });
+
+  // Issue #35: el banner "DEV" solo aparece cuando el ambiente lo pide.
+  SceiQrApp app(Ambiente ambiente) => SceiQrApp(
+    authRepository: FakeAuthRepository(),
+    usuariosRepository: _FakeUsuariosRepository(),
+    equiposRepository: _FakeEquiposRepository(),
+    alumnosRepository: _FakeAlumnosRepository(),
+    usosRepository: _FakeUsosRepository(),
+    colaUsosPendientes: FakeColaUsosPendientes(),
+    ambiente: ambiente,
+  );
+
+  testWidgets('en dev se muestra el banner "DEV"', (tester) async {
+    await tester.pumpWidget(app(Ambiente.dev));
+    await tester.pumpAndSettle();
+
+    final banner = tester.widget<Banner>(find.byType(Banner));
+    expect(banner.message, 'DEV');
+  });
+
+  testWidgets('en prod no hay banner', (tester) async {
+    await tester.pumpWidget(app(Ambiente.prod));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Banner), findsNothing);
   });
 }

@@ -6,4 +6,10 @@ abstract class UsosRemoteDataSource {
     required String accessToken,
     String? idempotencyKey,
   });
+
+  /// HU-AL-04: `GET /usos/mis-registros` (rol ALUMNO).
+  Future<List<UsoModel>> misRegistros();
+
+  /// HU-AL-04: `PATCH /usos/{id}/finalizar` (rol ALUMNO).
+  Future<UsoModel> finalizarUso(int usoId);
 }

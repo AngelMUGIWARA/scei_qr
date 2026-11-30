@@ -1,0 +1,8 @@
+# Plantilla para firmar el release de Android.
+# Uso: copia este archivo a android/key.properties (ignorado por git) y reemplaza
+# los valores por los de tu keystore. Nunca subas key.properties ni el .jks al repo.
+# storeFile puede ser una ruta absoluta o relativa a la carpeta android/.
+storeFile=../../keystores/upload-keystore.jks
+storePassword=CAMBIA_ESTA_CONTRASENA
+keyAlias=upload
+keyPassword=CAMBIA_ESTA_CONTRASENA

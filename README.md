@@ -84,3 +84,44 @@ flutter run --dart-define=API_URL=https://<host>/api/v1
 
 Para iPhone físico o Android por Wi-Fi sin `adb connect`, se requiere apuntar a
 la IP de la computadora y habilitar HTTP solo en desarrollo.
+
+## Ambientes
+
+La app tiene dos ambientes, definidos en `lib/core/config/ambiente.dart`. Se
+eligen en tiempo de compilación con `--dart-define=AMBIENTE=dev|prod` (no
+distingue mayúsculas).
+
+| Ambiente | API base | Banner | Logs verbosos |
+|----------|----------|--------|---------------|
+| `dev` | `http://localhost:3000/api/v1` (con `adb reverse`) | "DEV" | Sí |
+| `prod` | HTTPS — **PENDIENTE** (`https://pendiente.example/api/v1`) | No | No |
+
+Desarrollo:
+
+```powershell
+flutter run --dart-define=AMBIENTE=dev
+```
+
+Release de producción:
+
+```powershell
+flutter build apk --release --dart-define=AMBIENTE=prod
+```
+
+Reglas:
+
+- En modo debug, si no se pasa `AMBIENTE`, se usa `dev`.
+- Si falta `AMBIENTE` en release, o si tiene un valor desconocido, la app no
+  arranca y lanza un error que indica cómo pasar el valor.
+- `--dart-define=API_URL=...` sigue funcionando y tiene prioridad sobre la URL
+  del ambiente. HTTP solo se acepta hacia `localhost`, `127.0.0.1` y
+  `10.0.2.2`; en `prod` cualquier URL HTTP se rechaza.
+- Un valor de `AMBIENTE` distinto de `dev` o `prod` lanza error en cualquier modo.
+
+### Desde Android Studio
+
+1. **Run > Edit Configurations...**
+2. Seleccionar la configuración de Flutter (`main.dart`).
+3. En **Additional run args** escribir `--dart-define=AMBIENTE=dev` (o
+   `--dart-define=AMBIENTE=prod`).
+4. Aplicar y ejecutar.

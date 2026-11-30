@@ -16,6 +16,13 @@ class _FakeUsosRepository implements UsosRepository {
   _FakeUsosRepository({this.uso, this.error, this.usoPorClave = const {}});
 
   final Map<String, Uso> usoPorClave;
+  // HU-AL-04: no se usa en estas pruebas.
+  @override
+  Future<Uso?> obtenerUsoActivo() async => null;
+
+  @override
+  Future<Uso> finalizarUso(int usoId) async => throw UnimplementedError();
+
 
   Uso? uso;
   Object? error;
