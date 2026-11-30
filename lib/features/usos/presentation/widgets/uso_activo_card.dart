@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -5,6 +7,8 @@ import '../../../../dominio/uso.dart';
 import '../../domain/repositories/usos_repository.dart';
 import '../../domain/usecases/finalizar_uso_usecase.dart';
 import '../../domain/usecases/obtener_uso_activo_usecase.dart';
+import '../../domain/resultado_sincronizacion.dart';
+import '../providers/sincronizacion_usos_provider.dart';
 import '../providers/uso_activo_provider.dart';
 
 /// HU-AL-04: tarjeta del uso activo del alumno con el botón "Finalizar uso"
@@ -44,7 +48,8 @@ class UsoActivoCard extends StatelessWidget {
 }
 
 /// Vuelve a consultar el uso activo cuando la ruta que contiene la tarjeta
-/// pasa de oculta a visible.
+/// pasa de oculta a visible, o cuando la sincronización registra un uso que
+/// estaba pendiente (HU-AL-03).
 class _RecargarAlVolver extends StatefulWidget {
   const _RecargarAlVolver({required this.child});
 
@@ -56,6 +61,29 @@ class _RecargarAlVolver extends StatefulWidget {
 
 class _RecargarAlVolverState extends State<_RecargarAlVolver> {
   bool? _eraVisible;
+  StreamSubscription<ResultadoSincronizacion>? _suscripcion;
+
+  @override
+  void initState() {
+    super.initState();
+    _suscripcion = context
+        .read<SincronizacionUsosProvider?>()
+        ?.resultados
+        .listen(_alSincronizar);
+  }
+
+  void _alSincronizar(ResultadoSincronizacion resultado) {
+    final hayUsoNuevo = resultado.confirmados.any(
+      (confirmado) => confirmado.uso.estaActivo,
+    );
+    if (mounted && hayUsoNuevo) context.read<UsoActivoProvider>().cargar();
+  }
+
+  @override
+  void dispose() {
+    _suscripcion?.cancel();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {

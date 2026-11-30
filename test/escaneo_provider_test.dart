@@ -286,7 +286,27 @@ void main() {
 
         provider.reintentar();
         expect(provider.status, EscaneoStatus.escaneando);
+        expect(provider.puedeRevalidar, isFalse);
       },
     );
+
+    test('sin conexión se revalida el mismo QR sin escanear (HU-AL-03)', () async {
+      final repo = _FakeEquiposRepository(error: const NetworkException());
+      final permiso = _FakePermisoCamara(concedido: true);
+      final provider = _construirProvider(repo: repo, permiso: permiso);
+      addTearDown(provider.dispose);
+      await provider.iniciar();
+      await provider.procesarQr('token-valido');
+      expect(provider.puedeRevalidar, isTrue);
+
+      repo
+        ..error = null
+        ..equipo = equipo;
+      await provider.revalidar();
+
+      expect(provider.status, EscaneoStatus.equipoEncontrado);
+      expect(provider.qrToken, 'token-valido');
+      expect(repo.tokens, ['token-valido', 'token-valido']);
+    });
   });
 }

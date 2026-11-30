@@ -1,21 +1,40 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:scei_qr/core/errors/app_exception.dart';
 import 'package:scei_qr/dominio/equipo.dart';
 import 'package:scei_qr/dominio/uso.dart';
 import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
 import 'package:scei_qr/features/usos/domain/usecases/finalizar_uso_usecase.dart';
 import 'package:scei_qr/features/usos/domain/usecases/obtener_uso_activo_usecase.dart';
+import 'package:scei_qr/features/usos/domain/usecases/sincronizar_usos_pendientes_usecase.dart';
+import 'package:scei_qr/features/usos/domain/uso_pendiente.dart';
+import 'package:scei_qr/features/usos/presentation/providers/sincronizacion_usos_provider.dart';
 import 'package:scei_qr/features/usos/presentation/widgets/uso_activo_card.dart';
+
+import 'fakes_usos.dart';
 
 class _FakeUsosRepository implements UsosRepository {
   Uso? activo;
+  Object? errorIniciar;
+  Uso? alIniciar;
   Uso? finalizado;
   Object? errorFinalizar;
   int consultas = 0;
 
   @override
-  Future<Uso> iniciarUso(String qrToken) async => throw UnimplementedError();
+  Future<Uso> iniciarUso(
+    String qrToken, {
+    required String accessToken,
+    String? idempotencyKey,
+  }) async {
+    if (errorIniciar != null) throw errorIniciar!;
+    final uso = alIniciar!;
+    if (uso.estaActivo) activo = uso;
+    return uso;
+  }
 
   @override
   Future<Uso?> obtenerUsoActivo() async {
@@ -92,6 +111,54 @@ void main() {
       expect(find.text('Finalizar uso'), findsOneWidget);
       expect(find.text('Equipo: LAB-PC-001'), findsOneWidget);
     });
+
+    for (final (nombre, devuelto, visible) in [
+      ('un uso activo muestra "Finalizar uso" sin salir', _activo, true),
+      ('un uso ya finalizado no consulta de nuevo', _finalizado, false),
+    ]) {
+      testWidgets('HU-AL-03: al sincronizar $nombre', (tester) async {
+        final repo = _FakeUsosRepository()
+          ..errorIniciar = const NetworkException();
+        final cola = FakeColaUsosPendientes([
+          UsoPendiente(
+            idempotencyKey: 'a',
+            alumnoId: 9,
+            qrToken: 'qr',
+            equipoId: 12,
+            equipoIdentificador: 'LAB-PC-001',
+            creadoEn: _inicio,
+          ),
+        ]);
+        final sincronizacion = SincronizacionUsosProvider(
+          sincronizarUseCase: SincronizarUsosPendientesUseCase(
+            repo,
+            cola,
+            sesionAlumno,
+          ),
+          cola: cola,
+          crearTimer: (_, _) => Timer(Duration.zero, () {}),
+        );
+        addTearDown(sincronizacion.dispose);
+        await sincronizacion.cambiarAlumno(9);
+        await tester.pumpWidget(
+          ChangeNotifierProvider.value(
+            value: sincronizacion,
+            child: MaterialApp(home: Scaffold(body: _card(repo))),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(_botonFinalizar, findsNothing);
+
+        repo
+          ..errorIniciar = null
+          ..alIniciar = devuelto;
+        await sincronizacion.sincronizar();
+        await tester.pumpAndSettle();
+
+        expect(_botonFinalizar, visible ? findsOneWidget : findsNothing);
+        expect(repo.consultas, visible ? 2 : 1);
+      });
+    }
 
     testWidgets('sin uso activo no muestra el botón', (tester) async {
       await _pantalla(tester, _FakeUsosRepository());

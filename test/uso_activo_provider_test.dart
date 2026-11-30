@@ -18,7 +18,11 @@ class _FakeUsosRepository implements UsosRepository {
   final List<int> finalizados = [];
 
   @override
-  Future<Uso> iniciarUso(String qrToken) async => throw UnimplementedError();
+  Future<Uso> iniciarUso(
+    String qrToken, {
+    required String accessToken,
+    String? idempotencyKey,
+  }) async => throw UnimplementedError();
 
   @override
   Future<Uso?> obtenerUsoActivo() async {
@@ -67,7 +71,50 @@ UsoActivoProvider _provider(_FakeUsosRepository repo) => UsoActivoProvider(
   finalizarUsoUseCase: FinalizarUsoUseCase(repo),
 );
 
+class _ConsultasEnEspera extends _FakeUsosRepository {
+  final List<Completer<Uso?>> pendientes = [];
+
+  @override
+  Future<Uso?> obtenerUsoActivo() {
+    pendientes.add(Completer<Uso?>());
+    return pendientes.last.future;
+  }
+}
+
 void main() {
+  for (final falla in [false, true]) {
+    test('una consulta anterior no pisa a la más reciente (falla=$falla)', () async {
+      final repo = _ConsultasEnEspera();
+      final provider = UsoActivoProvider(
+        obtenerUsoActivoUseCase: ObtenerUsoActivoUseCase(repo),
+        finalizarUsoUseCase: FinalizarUsoUseCase(repo),
+      );
+      addTearDown(provider.dispose);
+
+      final primera = provider.cargar();
+      final segunda = provider.cargar();
+      repo.pendientes[1].complete(
+        Uso(
+          id: 5,
+          alumnoId: 9,
+          equipoId: 12,
+          inicio: DateTime.utc(2026, 11, 8),
+          estado: EstadoUso.activo,
+        ),
+      );
+      await segunda;
+      if (falla) {
+        repo.pendientes[0].completeError(const NetworkException());
+      } else {
+        repo.pendientes[0].complete(null);
+      }
+      await primera;
+
+      expect(provider.status, UsoActivoStatus.activo);
+      expect(provider.usoActivo?.id, 5);
+    });
+  }
+
   group('UsoActivoProvider.cargar — HU-AL-04', () {
     test('con uso activo muestra el botón "Finalizar uso"', () async {
       final provider = _provider(_FakeUsosRepository()..activo = _activo);

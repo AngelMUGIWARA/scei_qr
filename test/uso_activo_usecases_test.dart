@@ -12,7 +12,11 @@ class _FakeUsosRepository implements UsosRepository {
   final List<int> finalizados = [];
 
   @override
-  Future<Uso> iniciarUso(String qrToken) async => throw UnimplementedError();
+  Future<Uso> iniciarUso(
+    String qrToken, {
+    required String accessToken,
+    String? idempotencyKey,
+  }) async => throw UnimplementedError();
 
   @override
   Future<Uso?> obtenerUsoActivo() async {

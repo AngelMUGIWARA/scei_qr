@@ -47,7 +47,7 @@ void main() {
         return http.Response(jsonEncode(cuerpoUso()), 201);
       });
 
-      final model = await datasource(client).iniciarUso('qr-token');
+      final model = await datasource(client).iniciarUso('qr-token', accessToken: 'jwt-alumno');
 
       expect(model.id, 5);
       expect(model.alumnoId, 9);
@@ -61,7 +61,37 @@ void main() {
         return http.Response(jsonEncode(cuerpoUso()), 201);
       });
 
-      await datasource(client).iniciarUso('  qr-token  ');
+      await datasource(client).iniciarUso('  qr-token  ', accessToken: 'jwt-alumno');
+    });
+
+    test('envia la clave de idempotencia cuando se proporciona', () async {
+      final client = MockClient((request) async {
+        expect(jsonDecode(request.body), {
+          'qrToken': 'qr-token',
+          'idempotencyKey': 'clave-123',
+        });
+        return http.Response(jsonEncode(cuerpoUso()), 201);
+      });
+
+      await datasource(client).iniciarUso(
+        'qr-token',
+        accessToken: 'jwt-alumno',
+        idempotencyKey: 'clave-123',
+      );
+    });
+
+    test('usa el token recibido aunque el guardado sea de otro alumno', () async {
+      final client = MockClient((request) async {
+        expect(request.headers['Authorization'], 'Bearer jwt-9');
+        return http.Response(jsonEncode(cuerpoUso()), 201);
+      });
+      final ds = HttpUsosDataSource(
+        baseUrl: baseUrl,
+        tokenProvider: () async => 'jwt-7',
+        client: client,
+      );
+
+      await ds.iniciarUso('qr-token', accessToken: 'jwt-9');
     });
 
     test('token vacío lanza ValidationException sin llamar a la red', () async {
@@ -72,7 +102,7 @@ void main() {
       });
 
       await expectLater(
-        datasource(client).iniciarUso('   '),
+        datasource(client).iniciarUso('   ', accessToken: 'jwt-alumno'),
         throwsA(isA<ValidationException>()),
       );
       expect(llamadas, 0);
@@ -91,7 +121,7 @@ void main() {
       );
 
       await expectLater(
-        ds.iniciarUso('qr-token'),
+        ds.iniciarUso('qr-token', accessToken: ''),
         throwsA(isA<AuthException>()),
       );
       expect(llamadas, 0);
@@ -108,7 +138,7 @@ void main() {
       );
 
       await expectLater(
-        datasource(client).iniciarUso('qr-token'),
+        datasource(client).iniciarUso('qr-token', accessToken: 'jwt-alumno'),
         throwsA(
           isA<ConflictException>().having(
             (e) => e.message,
@@ -128,7 +158,7 @@ void main() {
       );
 
       await expectLater(
-        datasource(client).iniciarUso('qr-token'),
+        datasource(client).iniciarUso('qr-token', accessToken: 'jwt-alumno'),
         throwsA(isA<NotFoundException>()),
       );
     });
@@ -142,7 +172,7 @@ void main() {
       );
 
       await expectLater(
-        datasource(client).iniciarUso('qr-token'),
+        datasource(client).iniciarUso('qr-token', accessToken: 'jwt-alumno'),
         throwsA(isA<AuthException>()),
       );
     });
@@ -156,7 +186,7 @@ void main() {
       );
 
       await expectLater(
-        datasource(client).iniciarUso('qr-token'),
+        datasource(client).iniciarUso('qr-token', accessToken: 'jwt-alumno'),
         throwsA(isA<ForbiddenException>()),
       );
     });
@@ -172,7 +202,7 @@ void main() {
       );
 
       await expectLater(
-        datasource(client).iniciarUso('qr-token'),
+        datasource(client).iniciarUso('qr-token', accessToken: 'jwt-alumno'),
         throwsA(
           isA<ValidationException>().having(
             (e) => e.message,
@@ -189,7 +219,7 @@ void main() {
       );
 
       await expectLater(
-        datasource(client).iniciarUso('qr-token'),
+        datasource(client).iniciarUso('qr-token', accessToken: 'jwt-alumno'),
         throwsA(isA<ServerException>()),
       );
     });
@@ -198,7 +228,7 @@ void main() {
       final client = MockClient((_) async => http.Response('<html>', 201));
 
       await expectLater(
-        datasource(client).iniciarUso('qr-token'),
+        datasource(client).iniciarUso('qr-token', accessToken: 'jwt-alumno'),
         throwsA(isA<ServerException>()),
       );
     });
@@ -209,7 +239,7 @@ void main() {
       );
 
       await expectLater(
-        datasource(client).iniciarUso('qr-token'),
+        datasource(client).iniciarUso('qr-token', accessToken: 'jwt-alumno'),
         throwsA(isA<NetworkException>()),
       );
     });

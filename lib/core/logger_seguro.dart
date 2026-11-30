@@ -4,6 +4,7 @@
 // - debug: solo si el ambiente tiene logsVerbosos y no es release.
 // - info: solo si el ambiente tiene logsVerbosos (en prod no imprime).
 // - error: siempre; en release solo el tipo del error, en debug el mensaje.
+// - fallo: siempre; contexto y tipo del error, en cualquier modo.
 // - Nunca se deben pasar tokens, contraseñas, correos ni cuerpos de
 //   respuestas.
 
@@ -38,6 +39,11 @@ class LoggerSeguro {
   void info(String mensaje) {
     if (!ambiente.logsVerbosos) return;
     _salida('[INFO] $mensaje');
+  }
+
+  /// Deja constancia de dónde falló y con qué tipo de error; nunca el mensaje.
+  void fallo(String contexto, Object error) {
+    _salida('[ERROR] $contexto: ${error.runtimeType}');
   }
 
   void error(Object error) {

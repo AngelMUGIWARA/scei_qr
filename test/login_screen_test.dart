@@ -234,7 +234,11 @@ void main() {
 /// HU-AL-04: el alumno no tiene uso activo en estas pruebas de login.
 class _SinUsoActivoRepository implements UsosRepository {
   @override
-  Future<Uso> iniciarUso(String qrToken) async => throw UnimplementedError();
+  Future<Uso> iniciarUso(
+    String qrToken, {
+    required String accessToken,
+    String? idempotencyKey,
+  }) async => throw UnimplementedError();
 
   @override
   Future<Uso?> obtenerUsoActivo() async => null;
