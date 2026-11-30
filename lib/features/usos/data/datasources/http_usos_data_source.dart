@@ -26,7 +26,11 @@ class HttpUsosDataSource implements UsosRemoteDataSource {
   String get _normalizedBaseUrl => baseUrl.replaceFirst(RegExp(r'/+$'), '');
 
   @override
-  Future<UsoModel> iniciarUso(String qrToken, {String? idempotencyKey}) async {
+  Future<UsoModel> iniciarUso(
+    String qrToken, {
+    required String accessToken,
+    String? idempotencyKey,
+  }) async {
     final token = qrToken.trim();
     if (token.isEmpty) {
       throw const ValidationException('El código QR escaneado no es válido.');
@@ -37,6 +41,7 @@ class HttpUsosDataSource implements UsosRemoteDataSource {
     final response = await _solicitar(
       'POST',
       uri,
+      accessToken: accessToken,
       body: {
         'qrToken': token,
         if (clave != null && clave.isNotEmpty) 'idempotencyKey': clave,
@@ -59,9 +64,10 @@ class HttpUsosDataSource implements UsosRemoteDataSource {
   Future<http.Response> _solicitar(
     String method,
     Uri uri, {
+    String? accessToken,
     Map<String, dynamic>? body,
   }) async {
-    final token = await tokenProvider();
+    final token = accessToken ?? await tokenProvider();
     if (token == null || token.isEmpty) {
       throw const AuthException('Tu sesión expiró. Inicia sesión de nuevo.');
     }

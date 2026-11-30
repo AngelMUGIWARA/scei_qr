@@ -18,11 +18,17 @@ class _FakeUsosRepository implements UsosRepository {
   Completer<Uso>? espera;
   final List<String> tokens = [];
   final List<String?> clavesIdempotencia = [];
+  final List<String> accesos = [];
 
   @override
-  Future<Uso> iniciarUso(String qrToken, {String? idempotencyKey}) async {
+  Future<Uso> iniciarUso(
+    String qrToken, {
+    required String accessToken,
+    String? idempotencyKey,
+  }) async {
     tokens.add(qrToken);
     clavesIdempotencia.add(idempotencyKey);
+    accesos.add(accessToken);
     final pendiente = espera;
     if (pendiente != null) return pendiente.future;
     if (error != null) throw error!;
@@ -53,7 +59,7 @@ RegistrarUsoProvider _provider(
   FakeColaUsosPendientes cola,
 ) {
   return RegistrarUsoProvider(
-    registrarUsoUseCase: RegistrarUsoUseCase(repo, cola, () => 9),
+    registrarUsoUseCase: RegistrarUsoUseCase(repo, cola, sesionAlumno),
     equipo: equipo,
     qrToken: 'qr-token',
   );
@@ -159,6 +165,50 @@ void main() {
       expect(provider.status, RegistroUsoStatus.error);
       expect(provider.error, 'El equipo ya está en uso.');
       expect(cola.items, isEmpty);
+    });
+
+    test('reintentar con otra cuenta no envía ni toca la cola', () async {
+      var sesion = sesionAlumno();
+      final repo = _FakeUsosRepository(
+        uso: usoRegistrado,
+        error: const NetworkException(),
+      );
+      final cola = FakeColaUsosPendientes();
+      final provider = RegistrarUsoProvider(
+        registrarUsoUseCase: RegistrarUsoUseCase(repo, cola, () => sesion),
+        equipo: equipo,
+        qrToken: 'qr-token',
+      );
+      addTearDown(provider.dispose);
+
+      await provider.confirmar();
+      sesion = sesionAlumno(7);
+      repo.error = null;
+      await provider.reintentar();
+
+      expect(provider.status, RegistroUsoStatus.error);
+      expect(repo.accesos, ['jwt-9']);
+      expect(cola.items.single.alumnoId, 9);
+    });
+
+    test('cambiar de cuenta durante el envío conserva token y dueño', () async {
+      var sesion = sesionAlumno();
+      final repo = _FakeUsosRepository()..espera = Completer<Uso>();
+      final cola = FakeColaUsosPendientes();
+      final provider = RegistrarUsoProvider(
+        registrarUsoUseCase: RegistrarUsoUseCase(repo, cola, () => sesion),
+        equipo: equipo,
+        qrToken: 'qr-token',
+      );
+      addTearDown(provider.dispose);
+
+      final envio = provider.confirmar();
+      sesion = sesionAlumno(7);
+      repo.espera!.completeError(const NetworkException());
+      await envio;
+
+      expect(repo.accesos, ['jwt-9']);
+      expect(cola.items.single.alumnoId, 9);
     });
 
     test('sin sesión de alumno no envía ni encola', () async {

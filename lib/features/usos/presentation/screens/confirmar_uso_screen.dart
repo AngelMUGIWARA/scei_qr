@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../dominio/equipo.dart';
-import '../../../auth/presentation/alumno_de_sesion.dart';
+import '../../../auth/presentation/sesion_de_alumno.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../usos/domain/repositories/cola_usos_pendientes_repository.dart';
 import '../../../usos/domain/repositories/usos_repository.dart';
@@ -31,7 +31,7 @@ class ConfirmarUsoScreen extends StatelessWidget {
             RegistrarUsoUseCase(
               context.read<UsosRepository>(),
               context.read<ColaUsosPendientesRepository>(),
-              alumnoDeSesion(context.read<AuthProvider>()),
+              sesionDeAlumno(context.read<AuthProvider>()),
             );
         return RegistrarUsoProvider(
           registrarUsoUseCase: useCase,

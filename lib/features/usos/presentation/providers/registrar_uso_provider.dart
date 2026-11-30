@@ -22,7 +22,7 @@ class RegistrarUsoProvider extends ChangeNotifier {
     required this.equipo,
     required this.qrToken,
     this.alCambiarCola,
-  });
+  }) : _alumnoId = registrarUsoUseCase.alumnoActual;
 
   final RegistrarUsoUseCase registrarUsoUseCase;
   final Equipo equipo;
@@ -30,6 +30,9 @@ class RegistrarUsoProvider extends ChangeNotifier {
 
   /// Avisa que la cola de pendientes pudo cambiar tras un intento.
   final void Function()? alCambiarCola;
+
+  /// Alumno que abrió la confirmación; los reintentos no pueden ser de otro.
+  final int? _alumnoId;
 
   /// Una sola clave para la confirmación y todos sus reintentos.
   final String _idempotencyKey = generarIdempotencyKey();
@@ -61,6 +64,7 @@ class RegistrarUsoProvider extends ChangeNotifier {
         qrToken: qrToken,
         equipo: equipo,
         idempotencyKey: _idempotencyKey,
+        alumnoId: _alumnoId,
       );
 
       if (resultado.esPendiente) {

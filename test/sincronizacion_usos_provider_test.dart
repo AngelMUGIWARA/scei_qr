@@ -20,7 +20,11 @@ class _FakeUsosRepository implements UsosRepository {
   final List<String?> claves = [];
 
   @override
-  Future<Uso> iniciarUso(String qrToken, {String? idempotencyKey}) async {
+  Future<Uso> iniciarUso(
+    String qrToken, {
+    required String accessToken,
+    String? idempotencyKey,
+  }) async {
     claves.add(idempotencyKey);
     await espera?.future;
     if (error != null) throw error!;
@@ -62,7 +66,7 @@ void main() {
       sincronizarUseCase: SincronizarUsosPendientesUseCase(
         repo,
         cola,
-        () => alumno,
+        () => alumno == null ? null : sesionAlumno(alumno!),
       ),
       cola: cola,
       cambiosConectividad: red.stream,

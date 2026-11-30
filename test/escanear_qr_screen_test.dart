@@ -84,7 +84,11 @@ class _FakeUsosRepository implements UsosRepository {
   final List<String> tokens = [];
 
   @override
-  Future<Uso> iniciarUso(String qrToken, {String? idempotencyKey}) async {
+  Future<Uso> iniciarUso(
+    String qrToken, {
+    required String accessToken,
+    String? idempotencyKey,
+  }) async {
     tokens.add(qrToken);
     return Uso(
       id: 1,
@@ -361,7 +365,7 @@ void main() {
         registrarUsoUseCase: RegistrarUsoUseCase(
           usosRepo,
           FakeColaUsosPendientes(),
-          () => 9,
+          sesionAlumno,
         ),
       );
 

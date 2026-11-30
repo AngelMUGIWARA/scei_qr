@@ -13,11 +13,11 @@ import 'features/auth/domain/repositories/auth_repository.dart';
 import 'features/auth/domain/usecases/cerrar_sesion_usecase.dart';
 import 'features/auth/domain/usecases/login_usecase.dart';
 import 'features/auth/domain/usecases/restore_session_usecase.dart';
-import 'features/auth/presentation/alumno_de_sesion.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
 import 'features/auth/presentation/screens/home_screen.dart';
 import 'features/auth/presentation/screens/login_screen.dart';
 import 'features/auth/presentation/screens/splash_screen.dart';
+import 'features/auth/presentation/sesion_de_alumno.dart';
 import 'features/equipos/data/datasources/http_equipos_data_source.dart';
 import 'features/equipos/data/repositories/equipos_repository_impl.dart';
 import 'features/equipos/domain/repositories/equipos_repository.dart';
@@ -145,14 +145,16 @@ class SceiQrApp extends StatelessWidget {
             sincronizarUseCase: SincronizarUsosPendientesUseCase(
               usosRepository,
               colaUsosPendientes,
-              alumnoDeSesion(context.read<AuthProvider>()),
+              sesionDeAlumno(context.read<AuthProvider>()),
             ),
             cola: colaUsosPendientes,
           )..iniciar(),
           update: (_, auth, sincronizacion) {
             // Fuera del build: cambiarAlumno notifica a sus oyentes.
             Future.microtask(
-              () => sincronizacion!.cambiarAlumno(alumnoDeSesion(auth)()),
+              () => sincronizacion!.cambiarAlumno(
+                sesionDeAlumno(auth)()?.usuarioId,
+              ),
             );
             return sincronizacion!;
           },

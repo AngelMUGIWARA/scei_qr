@@ -107,7 +107,11 @@ class _FakeUsuariosRepository implements UsuariosRepository {
 
 class _FakeUsosRepository implements UsosRepository {
   @override
-  Future<Uso> iniciarUso(String qrToken, {String? idempotencyKey}) async =>
+  Future<Uso> iniciarUso(
+    String qrToken, {
+    required String accessToken,
+    String? idempotencyKey,
+  }) async =>
       throw UnimplementedError();
 }
 

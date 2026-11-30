@@ -92,7 +92,7 @@ Future<_Flujo> _escanear(
   final registrar = RegistrarUsoUseCase(
     UsosRepositoryImpl(_http(MockClient(handler))),
     cola,
-    () => 9,
+    sesionAlumno,
   );
   final equipos = _FakeEquiposRepository();
   final camara = _CamaraFake();
@@ -197,12 +197,13 @@ void main() {
           ),
         ),
         cola,
-        () => 9,
+        sesionAlumno,
       );
 
       await offline(
         qrToken: 'token-valido',
         equipo: _equipo,
+        alumnoId: 9,
         idempotencyKey: 'clave-original',
       );
 
@@ -220,7 +221,7 @@ void main() {
           ),
         ),
         cola,
-        () => 9,
+        sesionAlumno,
       );
 
       final resultado = await sincronizar();
@@ -231,6 +232,7 @@ void main() {
       final body = jsonDecode(requests.single.body) as Map<String, dynamic>;
       expect(body['qrToken'], 'token-valido');
       expect(body['idempotencyKey'], clave);
+      expect(requests.single.headers['Authorization'], 'Bearer jwt-9');
     });
   });
 }

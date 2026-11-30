@@ -6,21 +6,21 @@ import '../uso_pendiente.dart';
 import 'registrar_uso_usecase.dart';
 
 /// HU-AL-03: reenvía los registros de uso que quedaron pendientes por falta
-/// de conexión. Solo envía los del alumno con sesión iniciada: el servidor
-/// asigna el uso al dueño del token.
+/// de conexión. Solo envía los del alumno con sesión iniciada, y con su propio
+/// token: el servidor asigna el uso al dueño del token.
 class SincronizarUsosPendientesUseCase {
   SincronizarUsosPendientesUseCase(
     this._repository,
     this._cola,
-    this._alumnoActual,
+    this._sesionActual,
   );
 
   final UsosRepository _repository;
   final ColaUsosPendientesRepository _cola;
-  final AlumnoActual _alumnoActual;
+  final SesionAlumnoActual _sesionActual;
 
   Future<ResultadoSincronizacion> call() async {
-    final alumnoId = _alumnoActual();
+    final alumnoId = _sesionActual()?.usuarioId;
     if (alumnoId == null) {
       return const ResultadoSincronizacion(interrumpido: true);
     }
@@ -32,8 +32,10 @@ class SincronizarUsosPendientesUseCase {
     var interrumpido = false;
 
     for (final pendiente in pendientes) {
-      // La sesión pudo cambiar mientras se enviaba el anterior.
-      if (_alumnoActual() != alumnoId) {
+      // La sesión pudo cambiar mientras se enviaba el anterior. El token sale
+      // de la misma lectura que se valida.
+      final sesion = _sesionActual();
+      if (sesion == null || sesion.usuarioId != pendiente.alumnoId) {
         interrumpido = true;
         break;
       }
@@ -41,6 +43,7 @@ class SincronizarUsosPendientesUseCase {
       try {
         await _repository.iniciarUso(
           pendiente.qrToken,
+          accessToken: sesion.token,
           idempotencyKey: pendiente.idempotencyKey,
         );
         await _cola.eliminar(pendiente.idempotencyKey);

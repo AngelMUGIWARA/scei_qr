@@ -13,11 +13,17 @@ class _FakeUsosRepository implements UsosRepository {
   final Map<String, Object> errorPorToken;
   final List<String> tokens = [];
   final List<String> claves = [];
+  final List<String> accesos = [];
 
   @override
-  Future<Uso> iniciarUso(String qrToken, {String? idempotencyKey}) async {
+  Future<Uso> iniciarUso(
+    String qrToken, {
+    required String accessToken,
+    String? idempotencyKey,
+  }) async {
     tokens.add(qrToken);
     claves.add(idempotencyKey ?? '');
+    accesos.add(accessToken);
     final error = errorPorToken[qrToken];
     if (error != null) throw error;
     return Uso(
@@ -41,7 +47,11 @@ UsoPendiente _pendiente(String clave, {int alumnoId = 9}) {
   );
 }
 
+int _lecturas = 0;
+
 void main() {
+  setUp(() => _lecturas = 0);
+
   group('SincronizarUsosPendientesUseCase — HU-AL-03', () {
     test('envía los pendientes con su misma clave y vacía la cola', () async {
       final repo = _FakeUsosRepository();
@@ -50,7 +60,7 @@ void main() {
       final resultado = await SincronizarUsosPendientesUseCase(
         repo,
         cola,
-        () => 9,
+        sesionAlumno,
       )();
 
       expect(resultado.sincronizados, 2);
@@ -69,7 +79,7 @@ void main() {
       final resultado = await SincronizarUsosPendientesUseCase(
         repo,
         cola,
-        () => 9,
+        sesionAlumno,
       )();
 
       expect(resultado.interrumpido, isTrue);
@@ -89,7 +99,7 @@ void main() {
       final resultado = await SincronizarUsosPendientesUseCase(
         repo,
         cola,
-        () => 9,
+        sesionAlumno,
       )();
 
       expect(resultado.sincronizados, 1);
@@ -105,7 +115,7 @@ void main() {
         _pendiente('b'),
       ]);
 
-      await SincronizarUsosPendientesUseCase(repo, cola, () => 9)();
+      await SincronizarUsosPendientesUseCase(repo, cola, sesionAlumno)();
 
       expect(repo.claves, ['b']);
       expect(cola.items.single.idempotencyKey, 'a');
@@ -118,12 +128,31 @@ void main() {
       final resultado = await SincronizarUsosPendientesUseCase(
         repo,
         cola,
-        () => repo.claves.isEmpty ? 9 : 7,
+        () => sesionAlumno(repo.claves.isEmpty ? 9 : 7),
       )();
 
       expect(resultado.interrumpido, isTrue);
       expect(repo.claves, ['a']);
       expect(cola.items.single.idempotencyKey, 'b');
+    });
+
+    test('cambiar de cuenta justo tras validarla no cambia el token', () async {
+      var sesion = sesionAlumno();
+      final repo = _FakeUsosRepository();
+      final cola = FakeColaUsosPendientes([_pendiente('a'), _pendiente('b')]);
+
+      final resultado = await SincronizarUsosPendientesUseCase(repo, cola, () {
+        final leida = sesion;
+        // La 1.ª lectura es al listar; la 2.ª valida el primer envío.
+        if (++_lecturas == 2) sesion = sesionAlumno(7);
+        return leida;
+      })();
+
+      expect(repo.accesos, ['jwt-9']);
+      expect(repo.claves, ['a']);
+      expect(resultado.interrumpido, isTrue);
+      expect(cola.items.single.idempotencyKey, 'b');
+      expect(cola.items.single.alumnoId, 9);
     });
 
     test('sin alumno con sesión no envía nada', () async {
@@ -145,7 +174,7 @@ void main() {
       final resultado = await SincronizarUsosPendientesUseCase(
         repo,
         cola,
-        () => 9,
+        sesionAlumno,
       )();
 
       expect(resultado.fallidos, 1);

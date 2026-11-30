@@ -8,9 +8,14 @@ class UsosRepositoryImpl implements UsosRepository {
   final UsosRemoteDataSource remote;
 
   @override
-  Future<Uso> iniciarUso(String qrToken, {String? idempotencyKey}) async {
+  Future<Uso> iniciarUso(
+    String qrToken, {
+    required String accessToken,
+    String? idempotencyKey,
+  }) async {
     final model = await remote.iniciarUso(
       qrToken,
+      accessToken: accessToken,
       idempotencyKey: idempotencyKey,
     );
     return model.toEntity();
