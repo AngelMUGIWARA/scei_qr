@@ -3,6 +3,7 @@ import '../../domain/uso_pendiente.dart';
 class UsoPendienteModel {
   const UsoPendienteModel({
     required this.idempotencyKey,
+    required this.alumnoId,
     required this.qrToken,
     required this.equipoId,
     required this.equipoIdentificador,
@@ -13,6 +14,7 @@ class UsoPendienteModel {
   factory UsoPendienteModel.fromEntity(UsoPendiente pendiente) {
     return UsoPendienteModel(
       idempotencyKey: pendiente.idempotencyKey,
+      alumnoId: pendiente.alumnoId,
       qrToken: pendiente.qrToken,
       equipoId: pendiente.equipoId,
       equipoIdentificador: pendiente.equipoIdentificador,
@@ -23,12 +25,14 @@ class UsoPendienteModel {
 
   factory UsoPendienteModel.fromJson(Map<String, dynamic> json) {
     final idempotencyKey = json['idempotencyKey'];
+    final alumnoId = json['alumnoId'];
     final qrToken = json['qrToken'];
     final equipoId = json['equipoId'];
     final equipoIdentificador = json['equipoIdentificador'];
     final creadoEn = json['creadoEn'];
 
     if (idempotencyKey is! String ||
+        alumnoId is! num ||
         qrToken is! String ||
         equipoId is! num ||
         equipoIdentificador is! String ||
@@ -44,6 +48,7 @@ class UsoPendienteModel {
     final intentos = json['intentos'];
     return UsoPendienteModel(
       idempotencyKey: idempotencyKey,
+      alumnoId: alumnoId.toInt(),
       qrToken: qrToken,
       equipoId: equipoId.toInt(),
       equipoIdentificador: equipoIdentificador,
@@ -53,6 +58,7 @@ class UsoPendienteModel {
   }
 
   final String idempotencyKey;
+  final int alumnoId;
   final String qrToken;
   final int equipoId;
   final String equipoIdentificador;
@@ -61,6 +67,7 @@ class UsoPendienteModel {
 
   Map<String, dynamic> toJson() => {
     'idempotencyKey': idempotencyKey,
+    'alumnoId': alumnoId,
     'qrToken': qrToken,
     'equipoId': equipoId,
     'equipoIdentificador': equipoIdentificador,
@@ -70,6 +77,7 @@ class UsoPendienteModel {
 
   UsoPendiente toEntity() => UsoPendiente(
     idempotencyKey: idempotencyKey,
+    alumnoId: alumnoId,
     qrToken: qrToken,
     equipoId: equipoId,
     equipoIdentificador: equipoIdentificador,

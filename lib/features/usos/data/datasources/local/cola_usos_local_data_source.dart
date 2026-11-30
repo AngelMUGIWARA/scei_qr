@@ -35,15 +35,21 @@ class SharedPreferencesColaUsosLocalDataSource
       if (decoded is! List) return const [];
       return decoded
           .whereType<Map>()
-          .map(
-            (item) => UsoPendienteModel.fromJson(
-              Map<String, dynamic>.from(item),
-            ),
-          )
+          .map((item) => _leerUno(Map<String, dynamic>.from(item)))
+          .nonNulls
           .toList(growable: false);
     } catch (_) {
       // Datos corruptos: se descartan para no romper el arranque.
       return const [];
+    }
+  }
+
+  /// Un elemento corrupto se descarta sin perder el resto de la cola.
+  UsoPendienteModel? _leerUno(Map<String, dynamic> json) {
+    try {
+      return UsoPendienteModel.fromJson(json);
+    } on FormatException {
+      return null;
     }
   }
 

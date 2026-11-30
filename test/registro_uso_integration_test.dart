@@ -92,6 +92,7 @@ Future<_Flujo> _escanear(
   final registrar = RegistrarUsoUseCase(
     UsosRepositoryImpl(_http(MockClient(handler))),
     cola,
+    () => 9,
   );
   final equipos = _FakeEquiposRepository();
   final camara = _CamaraFake();
@@ -148,9 +149,15 @@ void main() {
     testWidgets('sin conexión encola y un reintento sincroniza con la misma clave', (
       tester,
     ) async {
+      var hayRed = false;
+      final claves = <Object?>[];
       final flujo = await _escanear(
         tester,
-        handler: (_) async => throw http.ClientException('sin red'),
+        handler: (request) async {
+          claves.add((jsonDecode(request.body) as Map)['idempotencyKey']);
+          if (!hayRed) throw http.ClientException('sin red');
+          return http.Response(jsonEncode(_cuerpoUso()), 201);
+        },
       );
 
       flujo.camara.onDetectado!('token-valido');
@@ -166,6 +173,17 @@ void main() {
       expect(find.byKey(const Key('confirmar_uso_pendiente')), findsOneWidget);
       expect(flujo.cola.items, hasLength(1));
       expect(flujo.cola.items.single.qrToken, 'token-valido');
+
+      hayRed = true;
+      await tester.tap(
+        find.byKey(const Key('confirmar_uso_pendiente_reintentar')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('confirmar_uso_registrado')), findsOneWidget);
+      expect(flujo.cola.items, isEmpty);
+      expect(claves, hasLength(2));
+      expect(claves.toSet(), hasLength(1));
     });
 
     testWidgets('la sincronización reenvía el pendiente con su clave original', (
@@ -179,9 +197,14 @@ void main() {
           ),
         ),
         cola,
+        () => 9,
       );
 
-      await offline(qrToken: 'token-valido', equipo: _equipo);
+      await offline(
+        qrToken: 'token-valido',
+        equipo: _equipo,
+        idempotencyKey: 'clave-original',
+      );
 
       expect(cola.items, hasLength(1));
       final clave = cola.items.single.idempotencyKey;
@@ -197,12 +220,12 @@ void main() {
           ),
         ),
         cola,
+        () => 9,
       );
 
       final resultado = await sincronizar();
 
       expect(resultado.sincronizados, 1);
-      expect(resultado.pendientesRestantes, 0);
       expect(cola.items, isEmpty);
 
       final body = jsonDecode(requests.single.body) as Map<String, dynamic>;

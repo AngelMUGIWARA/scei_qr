@@ -361,6 +361,7 @@ void main() {
         registrarUsoUseCase: RegistrarUsoUseCase(
           usosRepo,
           FakeColaUsosPendientes(),
+          () => 9,
         ),
       );
 

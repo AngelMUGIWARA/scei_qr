@@ -1,20 +1,31 @@
+import 'uso_pendiente.dart';
+
+/// Pendiente que el servidor rechazó de forma definitiva.
+class UsoDescartado {
+  const UsoDescartado({required this.pendiente, required this.motivo});
+
+  final UsoPendiente pendiente;
+  final String motivo;
+}
+
 /// Resumen de una ejecución de sincronización de usos pendientes.
 class ResultadoSincronizacion {
   const ResultadoSincronizacion({
     this.sincronizados = 0,
     this.fallidos = 0,
-    this.pendientesRestantes = 0,
+    this.descartados = const [],
     this.interrumpido = false,
   });
 
-  /// Pendientes que se enviaron correctamente o que el backend descartó.
+  /// Pendientes confirmados por el servidor.
   final int sincronizados;
 
   /// Pendientes que fallaron por un error transitorio y siguen en la cola.
   final int fallidos;
 
-  /// Total de pendientes que quedan tras la sincronización.
-  final int pendientesRestantes;
+  /// Pendientes rechazados (equipo ocupado, dado de baja…) que salieron de la
+  /// cola sin registrarse: hay que informarlo al alumno.
+  final List<UsoDescartado> descartados;
 
   /// `true` si se detuvo por falta de conexión o de sesión válida.
   final bool interrumpido;

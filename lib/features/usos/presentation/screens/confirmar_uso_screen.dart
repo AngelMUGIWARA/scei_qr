@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../dominio/equipo.dart';
+import '../../../auth/presentation/alumno_de_sesion.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../usos/domain/repositories/cola_usos_pendientes_repository.dart';
 import '../../../usos/domain/repositories/usos_repository.dart';
 import '../../../usos/domain/usecases/registrar_uso_usecase.dart';
 import '../providers/registrar_uso_provider.dart';
+import '../providers/sincronizacion_usos_provider.dart';
 
 class ConfirmarUsoScreen extends StatelessWidget {
   const ConfirmarUsoScreen({
@@ -28,11 +31,15 @@ class ConfirmarUsoScreen extends StatelessWidget {
             RegistrarUsoUseCase(
               context.read<UsosRepository>(),
               context.read<ColaUsosPendientesRepository>(),
+              alumnoDeSesion(context.read<AuthProvider>()),
             );
         return RegistrarUsoProvider(
           registrarUsoUseCase: useCase,
           equipo: equipo,
           qrToken: qrToken,
+          alCambiarCola: context
+              .read<SincronizacionUsosProvider?>()
+              ?.actualizarPendientes,
         );
       },
       child: const _ConfirmarUsoBody(),
@@ -88,6 +95,7 @@ class _ConfirmarUsoBody extends StatelessWidget {
         return _Pendiente(
           key: const Key('confirmar_uso_pendiente'),
           equipo: provider.equipo,
+          onReintentar: provider.reintentar,
           onEntendido: () => Navigator.of(context).pop(),
         );
 
@@ -210,10 +218,12 @@ class _Pendiente extends StatelessWidget {
   const _Pendiente({
     super.key,
     required this.equipo,
+    required this.onReintentar,
     required this.onEntendido,
   });
 
   final Equipo equipo;
+  final Future<void> Function() onReintentar;
   final VoidCallback onEntendido;
 
   @override
@@ -243,10 +253,16 @@ class _Pendiente extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             FilledButton.icon(
+              key: const Key('confirmar_uso_pendiente_reintentar'),
+              onPressed: () => onReintentar(),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Reintentar'),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
               key: const Key('confirmar_uso_pendiente_listo'),
               onPressed: onEntendido,
-              icon: const Icon(Icons.done),
-              label: const Text('Entendido'),
+              child: const Text('Entendido'),
             ),
           ],
         ),

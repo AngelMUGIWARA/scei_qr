@@ -3,47 +3,61 @@ import '../../domain/uso_pendiente.dart';
 import '../datasources/local/cola_usos_local_data_source.dart';
 import '../models/uso_pendiente_model.dart';
 
-class ColaUsosPendientesRepositoryImpl
-    implements ColaUsosPendientesRepository {
-  const ColaUsosPendientesRepositoryImpl(this._local);
+class ColaUsosPendientesRepositoryImpl implements ColaUsosPendientesRepository {
+  ColaUsosPendientesRepositoryImpl(this._local);
 
   final ColaUsosLocalDataSource _local;
 
+  /// Las escrituras leen y reescriben toda la cola: se ejecutan una a una
+  /// para que un reintento manual y la sincronización no se pisen.
+  Future<void> _ultimaEscritura = Future<void>.value();
+
   @override
-  Future<List<UsoPendiente>> listar() async {
+  Future<List<UsoPendiente>> listar({int? alumnoId}) async {
+    await _ultimaEscritura;
     final modelos = await _local.leer();
     return modelos
+        .where((modelo) => alumnoId == null || modelo.alumnoId == alumnoId)
         .map((modelo) => modelo.toEntity())
         .toList(growable: false);
   }
 
   @override
-  Future<void> guardar(UsoPendiente pendiente) async {
-    final modelos = await _local.leer();
-    final modelo = UsoPendienteModel.fromEntity(pendiente);
-    final indice = modelos.indexWhere(
-      (item) => item.idempotencyKey == pendiente.idempotencyKey,
+  Future<void> guardar(UsoPendiente pendiente) {
+    return _modificar((modelos) {
+      final modelo = UsoPendienteModel.fromEntity(pendiente);
+      final indice = modelos.indexWhere(
+        (item) => item.idempotencyKey == pendiente.idempotencyKey,
+      );
+      if (indice == -1) {
+        modelos.add(modelo);
+      } else {
+        modelos[indice] = modelo;
+      }
+    });
+  }
+
+  @override
+  Future<void> eliminar(String idempotencyKey) {
+    return _modificar(
+      (modelos) => modelos.removeWhere(
+        (modelo) => modelo.idempotencyKey == idempotencyKey,
+      ),
     );
-
-    final actualizados = List<UsoPendienteModel>.from(modelos);
-    if (indice == -1) {
-      actualizados.add(modelo);
-    } else {
-      actualizados[indice] = modelo;
-    }
-
-    await _local.guardar(actualizados);
   }
 
   @override
-  Future<void> eliminar(String idempotencyKey) async {
-    final modelos = await _local.leer();
-    final restantes = modelos
-        .where((modelo) => modelo.idempotencyKey != idempotencyKey)
-        .toList(growable: false);
-    await _local.guardar(restantes);
-  }
+  Future<int> contar({int? alumnoId}) async =>
+      (await listar(alumnoId: alumnoId)).length;
 
-  @override
-  Future<int> contar() async => (await _local.leer()).length;
+  Future<void> _modificar(void Function(List<UsoPendienteModel>) cambio) {
+    final escritura = _ultimaEscritura.then((_) async {
+      final modelos = List<UsoPendienteModel>.from(await _local.leer());
+      cambio(modelos);
+      await _local.guardar(modelos);
+    });
+    // Un fallo se propaga a quien llamó, pero no bloquea la siguiente.
+    _ultimaEscritura = escritura.catchError((_) {});
+    return escritura;
+  }
 }

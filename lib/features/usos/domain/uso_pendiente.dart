@@ -5,6 +5,7 @@ import '../../../../dominio/equipo.dart';
 class UsoPendiente {
   const UsoPendiente({
     required this.idempotencyKey,
+    required this.alumnoId,
     required this.qrToken,
     required this.equipoId,
     required this.equipoIdentificador,
@@ -14,12 +15,14 @@ class UsoPendiente {
 
   factory UsoPendiente.desdeEquipo({
     required String idempotencyKey,
+    required int alumnoId,
     required String qrToken,
     required Equipo equipo,
     required DateTime creadoEn,
   }) {
     return UsoPendiente(
       idempotencyKey: idempotencyKey,
+      alumnoId: alumnoId,
       qrToken: qrToken,
       equipoId: equipo.id,
       equipoIdentificador: equipo.identificador,
@@ -29,6 +32,10 @@ class UsoPendiente {
 
   /// Clave estable del registro; se reutiliza en cada reintento.
   final String idempotencyKey;
+
+  /// Alumno que hizo el registro. En un dispositivo compartido solo se
+  /// sincroniza con su propia sesión.
+  final int alumnoId;
 
   /// Token del QR escaneado, necesario para registrar el uso.
   final String qrToken;
@@ -46,6 +53,7 @@ class UsoPendiente {
   UsoPendiente copyWith({DateTime? creadoEn, int? intentos}) {
     return UsoPendiente(
       idempotencyKey: idempotencyKey,
+      alumnoId: alumnoId,
       qrToken: qrToken,
       equipoId: equipoId,
       equipoIdentificador: equipoIdentificador,

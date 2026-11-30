@@ -2,12 +2,13 @@ import '../uso_pendiente.dart';
 
 /// Cola local persistente de registros de uso pendientes de sincronizar.
 abstract class ColaUsosPendientesRepository {
-  Future<List<UsoPendiente>> listar();
+  /// Pendientes de [alumnoId]; sin él, los de todos los alumnos.
+  Future<List<UsoPendiente>> listar({int? alumnoId});
 
   /// Inserta o actualiza un pendiente según su [UsoPendiente.idempotencyKey].
   Future<void> guardar(UsoPendiente pendiente);
 
   Future<void> eliminar(String idempotencyKey);
 
-  Future<int> contar();
+  Future<int> contar({int? alumnoId});
 }

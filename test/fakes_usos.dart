@@ -11,7 +11,8 @@ class FakeColaUsosPendientes implements ColaUsosPendientesRepository {
   List<UsoPendiente> get items => List.unmodifiable(_items);
 
   @override
-  Future<int> contar() async => _items.length;
+  Future<int> contar({int? alumnoId}) async =>
+      (await listar(alumnoId: alumnoId)).length;
 
   @override
   Future<void> eliminar(String idempotencyKey) async {
@@ -31,5 +32,7 @@ class FakeColaUsosPendientes implements ColaUsosPendientesRepository {
   }
 
   @override
-  Future<List<UsoPendiente>> listar() async => List.unmodifiable(_items);
+  Future<List<UsoPendiente>> listar({int? alumnoId}) async => _items
+      .where((item) => alumnoId == null || item.alumnoId == alumnoId)
+      .toList();
 }

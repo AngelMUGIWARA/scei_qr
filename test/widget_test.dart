@@ -3,6 +3,7 @@
 
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show Key;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scei_qr/dominio/alta_alumno.dart';
 import 'package:scei_qr/dominio/alta_equipo.dart';
@@ -16,6 +17,7 @@ import 'package:scei_qr/dominio/uso.dart';
 import 'package:scei_qr/features/alumnos/domain/repositories/alumnos_repository.dart';
 import 'package:scei_qr/features/equipos/domain/repositories/equipos_repository.dart';
 import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
+import 'package:scei_qr/features/usos/domain/uso_pendiente.dart';
 import 'package:scei_qr/features/usuarios/domain/repositories/usuarios_repository.dart';
 import 'package:scei_qr/main.dart';
 
@@ -159,5 +161,39 @@ void main() {
     expect(find.text('Iniciar sesión'), findsOneWidget);
     expect(find.text('Usuario'), findsOneWidget);
     expect(find.text('Contraseña'), findsOneWidget);
+  });
+
+  testWidgets('HU-AL-03: el alumno ve en su inicio solo su uso pendiente', (
+    tester,
+  ) async {
+    UsoPendiente pendiente(String equipo, int alumnoId) => UsoPendiente(
+      idempotencyKey: equipo,
+      alumnoId: alumnoId,
+      qrToken: 'qr',
+      equipoId: 1,
+      equipoIdentificador: equipo,
+      creadoEn: DateTime.utc(2026, 11, 24),
+    );
+
+    await tester.pumpWidget(
+      SceiQrApp(
+        authRepository: FakeAuthRepository(
+          alRestaurar: () async => sesionDePrueba(),
+        ),
+        usuariosRepository: _FakeUsuariosRepository(),
+        equiposRepository: _FakeEquiposRepository(),
+        alumnosRepository: _FakeAlumnosRepository(),
+        usosRepository: _FakeUsosRepository(),
+        colaUsosPendientes: FakeColaUsosPendientes([
+          pendiente('PC-PROPIA', 1),
+          pendiente('PC-AJENA', 2),
+        ]),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('usos_pendientes_reintentar')), findsOneWidget);
+    expect(find.text('PC-PROPIA'), findsOneWidget);
+    expect(find.text('PC-AJENA'), findsNothing);
   });
 }

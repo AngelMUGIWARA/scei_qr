@@ -53,7 +53,7 @@ RegistrarUsoProvider _provider(
   FakeColaUsosPendientes cola,
 ) {
   return RegistrarUsoProvider(
-    registrarUsoUseCase: RegistrarUsoUseCase(repo, cola),
+    registrarUsoUseCase: RegistrarUsoUseCase(repo, cola, () => 9),
     equipo: equipo,
     qrToken: 'qr-token',
   );
@@ -126,6 +126,56 @@ void main() {
       expect(cola.items, hasLength(1));
       expect(cola.items.single.qrToken, 'qr-token');
       expect(cola.items.single.equipoIdentificador, 'LAB-PC-001');
+    });
+
+    for (final fallo in const [NetworkException(), ServerException()]) {
+      test('reintentar tras ${fallo.runtimeType} usa la misma clave', () async {
+        final repo = _FakeUsosRepository(uso: usoRegistrado, error: fallo);
+        final cola = FakeColaUsosPendientes();
+        final provider = _provider(repo, cola);
+        addTearDown(provider.dispose);
+
+        await provider.confirmar();
+        repo.error = null;
+        await provider.reintentar();
+
+        expect(provider.status, RegistroUsoStatus.registrado);
+        expect(repo.clavesIdempotencia, hasLength(2));
+        expect(repo.clavesIdempotencia.toSet(), hasLength(1));
+        expect(cola.items, isEmpty);
+      });
+    }
+
+    test('reintentar un pendiente rechazado lo saca de la cola', () async {
+      final repo = _FakeUsosRepository(error: const NetworkException());
+      final cola = FakeColaUsosPendientes();
+      final provider = _provider(repo, cola);
+      addTearDown(provider.dispose);
+
+      await provider.confirmar();
+      repo.error = const ConflictException('El equipo ya está en uso.');
+      await provider.reintentar();
+
+      expect(provider.status, RegistroUsoStatus.error);
+      expect(provider.error, 'El equipo ya está en uso.');
+      expect(cola.items, isEmpty);
+    });
+
+    test('sin sesión de alumno no envía ni encola', () async {
+      final repo = _FakeUsosRepository(uso: usoRegistrado);
+      final cola = FakeColaUsosPendientes();
+      final provider = RegistrarUsoProvider(
+        registrarUsoUseCase: RegistrarUsoUseCase(repo, cola, () => null),
+        equipo: equipo,
+        qrToken: 'qr-token',
+      );
+      addTearDown(provider.dispose);
+
+      await provider.confirmar();
+
+      expect(provider.status, RegistroUsoStatus.error);
+      expect(repo.tokens, isEmpty);
+      expect(cola.items, isEmpty);
     });
 
     test(

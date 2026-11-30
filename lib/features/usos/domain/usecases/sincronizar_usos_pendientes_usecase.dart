@@ -3,21 +3,41 @@ import '../repositories/cola_usos_pendientes_repository.dart';
 import '../repositories/usos_repository.dart';
 import '../resultado_sincronizacion.dart';
 import '../uso_pendiente.dart';
+import 'registrar_uso_usecase.dart';
 
-/// Reenvía los registros de uso que quedaron pendientes por falta de conexión.
+/// HU-AL-03: reenvía los registros de uso que quedaron pendientes por falta
+/// de conexión. Solo envía los del alumno con sesión iniciada: el servidor
+/// asigna el uso al dueño del token.
 class SincronizarUsosPendientesUseCase {
-  SincronizarUsosPendientesUseCase(this._repository, this._cola);
+  SincronizarUsosPendientesUseCase(
+    this._repository,
+    this._cola,
+    this._alumnoActual,
+  );
 
   final UsosRepository _repository;
   final ColaUsosPendientesRepository _cola;
+  final AlumnoActual _alumnoActual;
 
   Future<ResultadoSincronizacion> call() async {
-    final pendientes = await _cola.listar();
+    final alumnoId = _alumnoActual();
+    if (alumnoId == null) {
+      return const ResultadoSincronizacion(interrumpido: true);
+    }
+
+    final pendientes = await _cola.listar(alumnoId: alumnoId);
+    final descartados = <UsoDescartado>[];
     var sincronizados = 0;
     var fallidos = 0;
     var interrumpido = false;
 
     for (final pendiente in pendientes) {
+      // La sesión pudo cambiar mientras se enviaba el anterior.
+      if (_alumnoActual() != alumnoId) {
+        interrumpido = true;
+        break;
+      }
+
       try {
         await _repository.iniciarUso(
           pendiente.qrToken,
@@ -33,21 +53,16 @@ class SincronizarUsosPendientesUseCase {
         // Sin sesión válida no se puede sincronizar; se reintenta más tarde.
         interrumpido = true;
         break;
-      } on ConflictException {
-        // 409: el uso ya existe en el backend (reintento idempotente) o hay un
-        // conflicto no recuperable. Se descarta para no bloquear la cola.
-        await _cola.eliminar(pendiente.idempotencyKey);
-        sincronizados++;
-      } on NotFoundException {
-        // Equipo inexistente o dado de baja: no tiene caso reintentarlo.
-        await _cola.eliminar(pendiente.idempotencyKey);
-      } on ValidationException {
-        await _cola.eliminar(pendiente.idempotencyKey);
-      } on ForbiddenException {
-        await _cola.eliminar(pendiente.idempotencyKey);
       } on ServerException {
         fallidos++;
         await _guardarIntento(pendiente);
+      } on AppException catch (error) {
+        // 400/403/404/409/422: rechazo definitivo. Un 409 nunca es "ya estaba
+        // registrado": con la misma clave el servidor devuelve ese uso.
+        await _cola.eliminar(pendiente.idempotencyKey);
+        descartados.add(
+          UsoDescartado(pendiente: pendiente, motivo: error.message),
+        );
       } catch (_) {
         fallidos++;
         await _guardarIntento(pendiente);
@@ -57,7 +72,7 @@ class SincronizarUsosPendientesUseCase {
     return ResultadoSincronizacion(
       sincronizados: sincronizados,
       fallidos: fallidos,
-      pendientesRestantes: await _cola.contar(),
+      descartados: descartados,
       interrumpido: interrumpido,
     );
   }

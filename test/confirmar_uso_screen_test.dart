@@ -52,7 +52,7 @@ Future<FakeColaUsosPendientes> _pantalla(
       home: ConfirmarUsoScreen(
         equipo: equipo,
         qrToken: 'qr-token',
-        registrarUsoUseCase: RegistrarUsoUseCase(repo, cola),
+        registrarUsoUseCase: RegistrarUsoUseCase(repo, cola, () => 9),
       ),
     ),
   );
@@ -117,6 +117,17 @@ void main() {
       );
       expect(cola.items, hasLength(1));
       expect(cola.items.single.qrToken, 'qr-token');
+
+      repo
+        ..error = null
+        ..uso = usoRegistrado;
+      await tester.tap(
+        find.byKey(const Key('confirmar_uso_pendiente_reintentar')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('confirmar_uso_registrado')), findsOneWidget);
+      expect(cola.items, isEmpty);
     });
 
     testWidgets('conflicto 409 muestra el mensaje sin botón de reintentar', (

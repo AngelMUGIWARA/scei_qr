@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/errors/app_exception.dart';
+import '../../../../core/utils/idempotency_key.dart';
 import '../../../../dominio/equipo.dart';
 import '../../../../dominio/uso.dart';
 import '../../domain/usecases/registrar_uso_usecase.dart';
@@ -20,11 +21,18 @@ class RegistrarUsoProvider extends ChangeNotifier {
     required this.registrarUsoUseCase,
     required this.equipo,
     required this.qrToken,
+    this.alCambiarCola,
   });
 
   final RegistrarUsoUseCase registrarUsoUseCase;
   final Equipo equipo;
   final String qrToken;
+
+  /// Avisa que la cola de pendientes pudo cambiar tras un intento.
+  final void Function()? alCambiarCola;
+
+  /// Una sola clave para la confirmación y todos sus reintentos.
+  final String _idempotencyKey = generarIdempotencyKey();
 
   RegistroUsoStatus _status = RegistroUsoStatus.confirmando;
   Uso? _uso;
@@ -52,6 +60,7 @@ class RegistrarUsoProvider extends ChangeNotifier {
       final resultado = await registrarUsoUseCase(
         qrToken: qrToken,
         equipo: equipo,
+        idempotencyKey: _idempotencyKey,
       );
 
       if (resultado.esPendiente) {
@@ -78,6 +87,7 @@ class RegistrarUsoProvider extends ChangeNotifier {
       _status = RegistroUsoStatus.error;
     } finally {
       _enviando = false;
+      alCambiarCola?.call();
       _notificar();
     }
   }

@@ -30,9 +30,10 @@ class _FakeUsosRepository implements UsosRepository {
   }
 }
 
-UsoPendiente _pendiente(String clave) {
+UsoPendiente _pendiente(String clave, {int alumnoId = 9}) {
   return UsoPendiente(
     idempotencyKey: clave,
+    alumnoId: alumnoId,
     qrToken: 'qr-$clave',
     equipoId: 12,
     equipoIdentificador: 'LAB-PC-001',
@@ -49,11 +50,11 @@ void main() {
       final resultado = await SincronizarUsosPendientesUseCase(
         repo,
         cola,
+        () => 9,
       )();
 
       expect(resultado.sincronizados, 2);
       expect(resultado.fallidos, 0);
-      expect(resultado.pendientesRestantes, 0);
       expect(cola.items, isEmpty);
       expect(repo.tokens, ['qr-a', 'qr-b']);
       expect(repo.claves, ['a', 'b']);
@@ -68,11 +69,11 @@ void main() {
       final resultado = await SincronizarUsosPendientesUseCase(
         repo,
         cola,
+        () => 9,
       )();
 
       expect(resultado.interrumpido, isTrue);
       expect(resultado.sincronizados, 0);
-      expect(resultado.pendientesRestantes, 2);
       expect(cola.items, hasLength(2));
       expect(repo.tokens, ['qr-a']);
     });
@@ -88,10 +89,51 @@ void main() {
       final resultado = await SincronizarUsosPendientesUseCase(
         repo,
         cola,
+        () => 9,
       )();
 
-      expect(resultado.sincronizados, 2);
+      expect(resultado.sincronizados, 1);
+      expect(resultado.descartados.single.pendiente.idempotencyKey, 'a');
+      expect(resultado.descartados.single.motivo, 'El equipo ya está en uso.');
       expect(cola.items, isEmpty);
+    });
+
+    test('no envía los pendientes de otro alumno', () async {
+      final repo = _FakeUsosRepository();
+      final cola = FakeColaUsosPendientes([
+        _pendiente('a', alumnoId: 7),
+        _pendiente('b'),
+      ]);
+
+      await SincronizarUsosPendientesUseCase(repo, cola, () => 9)();
+
+      expect(repo.claves, ['b']);
+      expect(cola.items.single.idempotencyKey, 'a');
+    });
+
+    test('se detiene si cambia la sesión a mitad del envío', () async {
+      final repo = _FakeUsosRepository();
+      final cola = FakeColaUsosPendientes([_pendiente('a'), _pendiente('b')]);
+
+      final resultado = await SincronizarUsosPendientesUseCase(
+        repo,
+        cola,
+        () => repo.claves.isEmpty ? 9 : 7,
+      )();
+
+      expect(resultado.interrumpido, isTrue);
+      expect(repo.claves, ['a']);
+      expect(cola.items.single.idempotencyKey, 'b');
+    });
+
+    test('sin alumno con sesión no envía nada', () async {
+      final repo = _FakeUsosRepository();
+      final cola = FakeColaUsosPendientes([_pendiente('a')]);
+
+      await SincronizarUsosPendientesUseCase(repo, cola, () => null)();
+
+      expect(repo.claves, isEmpty);
+      expect(cola.items, hasLength(1));
     });
 
     test('un error de servidor incrementa los intentos y conserva el item', () async {
@@ -103,10 +145,10 @@ void main() {
       final resultado = await SincronizarUsosPendientesUseCase(
         repo,
         cola,
+        () => 9,
       )();
 
       expect(resultado.fallidos, 1);
-      expect(resultado.pendientesRestantes, 1);
       expect(cola.items.single.intentos, 1);
     });
   });

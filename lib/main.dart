@@ -13,6 +13,7 @@ import 'features/auth/domain/repositories/auth_repository.dart';
 import 'features/auth/domain/usecases/cerrar_sesion_usecase.dart';
 import 'features/auth/domain/usecases/login_usecase.dart';
 import 'features/auth/domain/usecases/restore_session_usecase.dart';
+import 'features/auth/presentation/alumno_de_sesion.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
 import 'features/auth/presentation/screens/home_screen.dart';
 import 'features/auth/presentation/screens/login_screen.dart';
@@ -130,22 +131,31 @@ class SceiQrApp extends StatelessWidget {
         Provider<ColaUsosPendientesRepository>.value(
           value: colaUsosPendientes,
         ),
-        ChangeNotifierProvider<SincronizacionUsosProvider>(
-          lazy: false,
-          create: (_) => SincronizacionUsosProvider(
-            sincronizarUseCase: SincronizarUsosPendientesUseCase(
-              usosRepository,
-              colaUsosPendientes,
-            ),
-            cola: colaUsosPendientes,
-          )..iniciar(),
-        ),
         ChangeNotifierProvider<AuthProvider>(
           create: (_) => AuthProvider(
             loginUseCase: LoginUseCase(authRepository),
             restoreSessionUseCase: RestoreSessionUseCase(authRepository),
             cerrarSesionUseCase: CerrarSesionUseCase(authRepository),
           ),
+        ),
+        // HU-AL-03: reenvía los pendientes del alumno con sesión iniciada.
+        ChangeNotifierProxyProvider<AuthProvider, SincronizacionUsosProvider>(
+          lazy: false,
+          create: (context) => SincronizacionUsosProvider(
+            sincronizarUseCase: SincronizarUsosPendientesUseCase(
+              usosRepository,
+              colaUsosPendientes,
+              alumnoDeSesion(context.read<AuthProvider>()),
+            ),
+            cola: colaUsosPendientes,
+          )..iniciar(),
+          update: (_, auth, sincronizacion) {
+            // Fuera del build: cambiarAlumno notifica a sus oyentes.
+            Future.microtask(
+              () => sincronizacion!.cambiarAlumno(alumnoDeSesion(auth)()),
+            );
+            return sincronizacion!;
+          },
         ),
       ],
       child: MaterialApp(
