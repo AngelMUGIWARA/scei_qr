@@ -6,6 +6,7 @@ import '../../../../../core/errors/app_exception.dart';
 import '../../models/uso_pendiente_model.dart';
 
 abstract class ColaUsosLocalDataSource {
+  /// Lanza [PersistenciaException] si el dispositivo no permite leer.
   Future<List<UsoPendienteModel>> leer();
 
   /// Lanza [PersistenciaException] si no quedó escrito en el dispositivo.
@@ -28,8 +29,7 @@ class SharedPreferencesColaUsosLocalDataSource
 
   @override
   Future<List<UsoPendienteModel>> leer() async {
-    final prefs = await _obtenerPrefs();
-    final raw = prefs.getString(_clave);
+    final (_, raw) = await _abrir();
     if (raw == null || raw.isEmpty) return const [];
 
     try {
@@ -46,6 +46,18 @@ class SharedPreferencesColaUsosLocalDataSource
     }
   }
 
+  Future<(SharedPreferences, String?)> _abrir() async {
+    try {
+      final prefs = await _obtenerPrefs();
+      return (prefs, prefs.getString(_clave));
+    } catch (_) {
+      throw const PersistenciaException(
+        'No se pudo leer la información guardada en este dispositivo. '
+        'Inténtalo de nuevo.',
+      );
+    }
+  }
+
   /// Un elemento corrupto se descarta sin perder el resto de la cola.
   UsoPendienteModel? _leerUno(Map<String, dynamic> json) {
     try {
@@ -57,11 +69,10 @@ class SharedPreferencesColaUsosLocalDataSource
 
   @override
   Future<void> guardar(List<UsoPendienteModel> pendientes) async {
-    final prefs = await _obtenerPrefs();
+    final (prefs, anterior) = await _abrir();
     final raw = jsonEncode(
       pendientes.map((pendiente) => pendiente.toJson()).toList(),
     );
-    final anterior = prefs.getString(_clave);
     if (await _escribir(prefs, raw)) return;
 
     // `SharedPreferences` cambia su copia en memoria antes de escribir en

@@ -36,7 +36,7 @@ class RegistrarUsoProvider extends ChangeNotifier {
 
   /// Avisa que la cola de pendientes pudo cambiar tras un intento; `encolado`
   /// indica que este registro quedó en ella y hay que sincronizarlo.
-  final void Function({required bool encolado})? alCambiarCola;
+  final Future<void> Function({required bool encolado})? alCambiarCola;
 
   /// Alumno que abrió la confirmación; los reintentos no pueden ser de otro.
   final int? _alumnoId;
@@ -121,8 +121,8 @@ class RegistrarUsoProvider extends ChangeNotifier {
       final enEspera = _resultadoEnEspera;
       _resultadoEnEspera = null;
       if (enEspera != null) _aplicar(enEspera);
-      alCambiarCola?.call(encolado: encolado);
       _notificar();
+      unawaited(_avisarCola(encolado: encolado));
     }
   }
 
@@ -135,7 +135,17 @@ class RegistrarUsoProvider extends ChangeNotifier {
     if (!_rechazado || pendiente == null) return;
     _rechazado = false;
     await registrarUsoUseCase.avisoMostrado(pendiente);
-    alCambiarCola?.call(encolado: false);
+    await _avisarCola(encolado: false);
+  }
+
+  /// No se espera al confirmar: sincronizar puede tardar y no cambia este
+  /// resultado. Un fallo aquí tampoco, así que no se propaga.
+  Future<void> _avisarCola({required bool encolado}) async {
+    try {
+      await alCambiarCola?.call(encolado: encolado);
+    } catch (_) {
+      // La cola sigue guardada y se vuelve a leer con la siguiente señal.
+    }
   }
 
   void _alSincronizar(ResultadoSincronizacion resultado) {

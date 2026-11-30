@@ -201,7 +201,7 @@ void main() {
           ),
           equipo: equipo,
           qrToken: 'qr-token',
-          alCambiarCola: ({required encolado}) => avisos.add(encolado),
+          alCambiarCola: ({required encolado}) async => avisos.add(encolado),
         );
         addTearDown(provider.dispose);
 
@@ -368,6 +368,56 @@ void main() {
 
         expect(otro.status, RegistroUsoStatus.pendiente);
       });
+    });
+
+    for (final (nombre, aviso)
+        in <(String, Future<void> Function({required bool encolado}))>[
+          ('asíncrono', ({required encolado}) async => throw StateError('x')),
+          ('síncrono', ({required encolado}) => throw StateError('x')),
+        ]) {
+      test('un fallo $nombre al refrescar la cola no se escapa', () async {
+        final noCapturados = <Object>[];
+        late RegistrarUsoProvider provider;
+        await runZonedGuarded(() async {
+          provider = RegistrarUsoProvider(
+            registrarUsoUseCase: RegistrarUsoUseCase(
+              _FakeUsosRepository(uso: usoRegistrado),
+              FakeColaUsosPendientes(),
+              sesionAlumno,
+            ),
+            equipo: equipo,
+            qrToken: 'qr-token',
+            alCambiarCola: aviso,
+          );
+          await provider.confirmar();
+          await pumpEventQueue();
+        }, (error, _) => noCapturados.add(error));
+        addTearDown(provider.dispose);
+
+        expect(noCapturados, isEmpty);
+        expect(provider.status, RegistroUsoStatus.registrado);
+      });
+    }
+
+    test('refrescar la cola no retrasa el resultado en pantalla', () async {
+      final refresco = Completer<void>();
+      final provider = RegistrarUsoProvider(
+        registrarUsoUseCase: RegistrarUsoUseCase(
+          _FakeUsosRepository(uso: usoRegistrado),
+          FakeColaUsosPendientes(),
+          sesionAlumno,
+        ),
+        equipo: equipo,
+        qrToken: 'qr-token',
+        alCambiarCola: ({required encolado}) => refresco.future,
+      );
+      addTearDown(provider.dispose);
+
+      await provider.confirmar();
+
+      expect(provider.status, RegistroUsoStatus.registrado);
+      expect(provider.enviando, isFalse);
+      refresco.complete();
     });
 
     test('rechazo visto en pantalla no deja aviso duplicado', () async {

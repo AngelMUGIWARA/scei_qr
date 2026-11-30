@@ -4,8 +4,8 @@ import '../uso_pendiente.dart';
 /// Cola local persistente de registros de uso pendientes de sincronizar y de
 /// los rechazados que el alumno aún no ha visto.
 ///
-/// Las escrituras lanzan `PersistenciaException` si el cambio no quedó escrito
-/// en el dispositivo.
+/// Las operaciones lanzan `PersistenciaException` si no se pudo leer o si el
+/// cambio no quedó escrito en el dispositivo.
 abstract class ColaUsosPendientesRepository {
   /// Pendientes de [alumnoId]; sin él, los de todos los alumnos. No incluye
   /// los rechazados.

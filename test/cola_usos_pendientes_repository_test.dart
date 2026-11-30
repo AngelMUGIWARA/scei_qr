@@ -224,6 +224,23 @@ void main() {
       expect(await repo.listarRechazados(alumnoId: 9), isEmpty);
     });
 
+    test('un fallo de lectura se informa con su tipo en toda operación', () async {
+      final repo = ColaUsosPendientesRepositoryImpl(
+        SharedPreferencesColaUsosLocalDataSource(
+          obtenerPrefs: () async => throw Exception('sin acceso'),
+        ),
+      );
+      final falla = throwsA(isA<PersistenciaException>());
+
+      await expectLater(repo.listar(), falla);
+      await expectLater(repo.contar(), falla);
+      await expectLater(repo.listarRechazados(alumnoId: 9), falla);
+      await expectLater(repo.guardar(_pendiente('a')), falla);
+      await expectLater(repo.eliminar('a'), falla);
+      await expectLater(repo.rechazar(_pendiente('a'), 'm'), falla);
+      await expectLater(repo.olvidarRechazos(['a']), falla);
+    });
+
     test('un fallo de escritura no bloquea la siguiente', () async {
       final prefs = _PrefsConFallo({})..falla = true;
       final repo = _repoCon(prefs);

@@ -220,6 +220,19 @@ void main() {
       expect(provider.pendientes, hasLength(1));
     });
 
+    test('un fallo al leer la cola no se escapa y conserva lo mostrado', () async {
+      repo.error = const NetworkException();
+      await entrar(9);
+      expect(provider.pendientes, hasLength(1));
+      cola.fallaLectura = true;
+
+      await provider.colaCambiada(encolado: false);
+      await provider.colaCambiada(encolado: true);
+
+      expect(provider.pendientes, hasLength(1));
+      expect(provider.sincronizando, isFalse);
+    });
+
     test('al cambiar de alumno no quedan avisos del anterior', () async {
       repo.error = const ConflictException('El equipo ya está en uso.');
       await entrar(9);
