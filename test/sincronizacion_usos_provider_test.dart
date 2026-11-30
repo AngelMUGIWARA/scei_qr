@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:scei_qr/core/errors/app_exception.dart';
+import 'package:scei_qr/core/utils/registrar_error.dart';
 import 'package:scei_qr/dominio/uso.dart';
 import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
 import 'package:scei_qr/features/usos/domain/usecases/sincronizar_usos_pendientes_usecase.dart';
@@ -72,6 +73,7 @@ class _TimerFalso implements Timer {
 
 void main() {
   late List<_TimerFalso> timers;
+  late List<(String, Object)> errores;
   late _FakeUsosRepository repo;
   late FakeColaUsosPendientes cola;
   late StreamController<List<ConnectivityResult>> red;
@@ -86,6 +88,7 @@ void main() {
     ]);
     red = StreamController<List<ConnectivityResult>>(sync: true);
     timers = [];
+    errores = [];
     alumno = null;
     provider = SincronizacionUsosProvider(
       sincronizarUseCase: SincronizarUsosPendientesUseCase(
@@ -100,6 +103,7 @@ void main() {
         timers.add(timer);
         return timer;
       },
+      registrarError: (contexto, error, _) => errores.add((contexto, error)),
     )..iniciar();
   });
 
@@ -541,6 +545,170 @@ void main() {
       await envio;
 
       expect(activos(), isEmpty);
+    });
+  });
+
+  group('Diagnóstico de fallos — HU-AL-03', () {
+    test('sin conexión es espera normal: no hay error ni registro', () async {
+      repo.error = const NetworkException();
+      await entrar(9);
+
+      expect(provider.error, isNull);
+      expect(errores, isEmpty);
+    });
+
+    test('un error inesperado se registra y se muestra', () async {
+      repo.error = StateError('dato-sensible');
+      await entrar(9);
+
+      expect(provider.error, contains('Se volverá a intentar'));
+      expect(provider.error, isNot(contains('dato-sensible')));
+      expect(errores.single.$2, isA<StateError>());
+      expect(timers.where((t) => t.isActive), hasLength(1));
+    });
+
+    test('los fallos repetidos se cuentan y al recuperarse se limpian', () async {
+      repo.error = const ServerException();
+      await entrar(9);
+      await provider.sincronizar();
+      await provider.sincronizar();
+
+      expect(errores.map((e) => e.$1), [
+        contains('fallo seguido 1'),
+        contains('fallo seguido 2'),
+        contains('fallo seguido 3'),
+      ]);
+      expect(provider.error, const ServerException().message);
+
+      repo.error = null;
+      await provider.sincronizar();
+      expect(provider.error, isNull);
+      expect(errores, hasLength(3));
+
+      await cola.guardar(_pendiente('b'));
+      repo.error = const ServerException();
+      await provider.sincronizar();
+      expect(errores.last.$1, contains('fallo seguido 1'));
+    });
+
+    test('sesión rechazada por el servidor: pide entrar de nuevo', () async {
+      repo.error = const AuthException('Tu sesión expiró.');
+      await entrar(9);
+
+      expect(provider.error, 'Tu sesión expiró.');
+      expect(errores.single.$2, isA<AuthException>());
+      expect(provider.pendientes, hasLength(1));
+    });
+
+    test('no poder leer la cola se registra, se muestra y se reintenta', () async {
+      cola.fallaLectura = true;
+      await entrar(9);
+
+      expect(provider.error, contains('revisar tus registros'));
+      expect(
+        errores.map((e) => e.$1),
+        contains('Leer usos pendientes'),
+      );
+      final activo = timers.where((t) => t.isActive).single;
+
+      cola.fallaLectura = false;
+      activo.vencer();
+      await pumpEventQueue();
+
+      expect(provider.error, isNull);
+      expect(repo.claves, ['a']);
+    });
+
+    test('si solo falla el refresco tras enviar, también se reintenta', () async {
+      cola.fallaLeerRechazos = true;
+      await entrar(9);
+
+      expect(repo.claves, ['a'], reason: 'el envío sí funcionó');
+      expect(provider.error, isNotNull);
+      final activo = timers.where((t) => t.isActive).single;
+
+      cola.fallaLeerRechazos = false;
+      activo.vencer();
+      await pumpEventQueue();
+      expect(provider.error, isNull);
+    });
+
+    test('un refresco fallido sin nada encolado también se reintenta', () async {
+      await entrar(9);
+      cola.fallaLectura = true;
+
+      await provider.colaCambiada(encolado: false);
+
+      expect(provider.error, isNotNull);
+      expect(timers.where((t) => t.isActive), hasLength(1));
+    });
+
+    test('no poder escribir en la cola se registra', () async {
+      cola.fallaEscritura = true;
+      await entrar(9);
+
+      expect(errores.single.$2, isA<PersistenciaException>());
+      expect(provider.error, isNotNull);
+    });
+
+    test('no poder borrar un aviso se registra y se muestra', () async {
+      await cola.rechazar(_pendiente('r'), 'motivo');
+      await entrar(9);
+      cola.fallaEscritura = true;
+
+      await provider.descartarAvisos();
+
+      expect(errores.single.$1, 'Borrar avisos de rechazo');
+      expect(provider.error, isNotNull);
+      expect(provider.descartados, hasLength(1));
+    });
+
+    test('el error de un alumno no se muestra a otro', () async {
+      repo.error = const ServerException();
+      await entrar(9);
+      expect(provider.error, isNotNull);
+
+      await entrar(null);
+
+      expect(provider.error, isNull);
+    });
+
+    test('un fallo del aviso de red se registra', () async {
+      red.addError(StateError('plugin'));
+      await pumpEventQueue();
+
+      expect(errores.single.$1, 'Cambios de conectividad');
+    });
+
+    testWidgets('la tarjeta muestra el error y permite reintentar', (
+      tester,
+    ) async {
+      cola.fallaLectura = true;
+      await entrar(9);
+      await tester.pumpWidget(
+        ChangeNotifierProvider<SincronizacionUsosProvider>.value(
+          value: provider,
+          child: const MaterialApp(home: Scaffold(body: UsosPendientesCard())),
+        ),
+      );
+      expect(find.byKey(const Key('usos_pendientes_error')), findsOneWidget);
+
+      cola.fallaLectura = false;
+      await tester.tap(find.byKey(const Key('usos_pendientes_reintentar')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('usos_pendientes_card')), findsNothing);
+    });
+
+    test('el log indica dónde y qué tipo, nunca el contenido', () {
+      final lineas = <String?>[];
+      final original = debugPrint;
+      debugPrint = (mensaje, {wrapWidth}) => lineas.add(mensaje);
+      addTearDown(() => debugPrint = original);
+
+      registrarErrorEnLog('Sincronizar', StateError('token-secreto'), null);
+
+      expect(lineas, ['[ERROR] Sincronizar: StateError']);
     });
   });
 

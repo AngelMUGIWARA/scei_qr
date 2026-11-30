@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../core/errors/app_exception.dart';
+import '../../../../core/utils/registrar_error.dart';
 import '../../domain/repositories/cola_usos_pendientes_repository.dart';
 import '../../domain/resultado_sincronizacion.dart';
 import '../../domain/usecases/sincronizar_usos_pendientes_usecase.dart';
@@ -22,6 +23,7 @@ class SincronizacionUsosProvider extends ChangeNotifier {
     required this.cola,
     this._cambiosConectividad,
     this._crearTimer = Timer.new,
+    this.registrarError = registrarErrorEnLog,
   });
 
   /// Espera antes de cada reintento automático; la última se repite.
@@ -38,6 +40,7 @@ class SincronizacionUsosProvider extends ChangeNotifier {
   final Stream<List<ConnectivityResult>>? _cambiosConectividad;
 
   final Timer Function(Duration, void Function()) _crearTimer;
+  final RegistrarError registrarError;
 
   StreamSubscription<List<ConnectivityResult>>? _suscripcion;
   AppLifecycleListener? _cicloDeVida;
@@ -60,6 +63,16 @@ class SincronizacionUsosProvider extends ChangeNotifier {
 
   bool get sincronizando => _sincronizando;
 
+  static const String _errorGenerico =
+      'No se pudieron enviar tus registros. Se volverá a intentar.';
+
+  String? _errorEnvio;
+  String? _errorLectura;
+  int _fallosSeguidos = 0;
+
+  /// Mensaje si algo falló, además de esperar conexión; `null` si todo va bien.
+  String? get error => _errorLectura ?? _errorEnvio;
+
   final _resultados = StreamController<ResultadoSincronizacion>.broadcast();
 
   /// Lo que respondió el servidor en cada pasada, para quien siga mostrando
@@ -72,7 +85,8 @@ class SincronizacionUsosProvider extends ChangeNotifier {
       _suscripcion =
           (_cambiosConectividad ?? Connectivity().onConnectivityChanged).listen(
             _alCambiarConectividad,
-            onError: (_) {},
+            onError: (Object error, StackTrace pila) =>
+                registrarError('Cambios de conectividad', error, pila),
           );
     } catch (_) {
       // Sin plugin de conectividad (tests/escritorio): quedan el inicio de
@@ -96,6 +110,9 @@ class SincronizacionUsosProvider extends ChangeNotifier {
     _cancelarReintento();
     _pendientes = const [];
     _descartados = const [];
+    _errorEnvio = null;
+    _errorLectura = null;
+    _fallosSeguidos = 0;
     _notificar();
 
     if (alumnoId == null) return;
@@ -130,7 +147,7 @@ class SincronizacionUsosProvider extends ChangeNotifier {
         _sincronizando ||
         !_enPrimerPlano ||
         _alumnoId == null ||
-        _pendientes.isEmpty) {
+        (_pendientes.isEmpty && _errorLectura == null)) {
       return;
     }
     _cancelarReintento();
@@ -166,16 +183,50 @@ class SincronizacionUsosProvider extends ChangeNotifier {
       final envio = sincronizar();
       await _recargar();
       await envio;
-    } else {
-      await _recargar();
+    } else if (!await _recargar()) {
+      _programarReintento();
     }
   }
 
-  Future<void> _recargar() async {
+  /// `false` si no se pudo leer la cola: se conserva lo último mostrado.
+  Future<bool> _recargar() async {
+    final alumnoId = _alumnoId;
     try {
       await actualizarPendientes();
-    } catch (_) {
-      // Se conserva lo último mostrado.
+      if (alumnoId == _alumnoId && _errorLectura != null) {
+        _errorLectura = null;
+        _notificar();
+      }
+      return true;
+    } catch (error, pila) {
+      registrarError('Leer usos pendientes', error, pila);
+      if (alumnoId == _alumnoId) {
+        _errorLectura = _mensajeDe(
+          error,
+          'No se pudieron revisar tus registros. Se volverá a intentar.',
+        );
+        _notificar();
+      }
+      return false;
+    }
+  }
+
+  String _mensajeDe(Object error, String generico) =>
+      error is AppException ? error.message : generico;
+
+  void _registrarFallos(int? alumnoId, List<FalloSincronizacion> fallos) {
+    if (alumnoId == _alumnoId) {
+      _errorEnvio = fallos.isEmpty
+          ? null
+          : _mensajeDe(fallos.first.error, _errorGenerico);
+      _fallosSeguidos = fallos.isEmpty ? 0 : _fallosSeguidos + 1;
+    }
+    for (final fallo in fallos) {
+      registrarError(
+        'Sincronizar usos (fallo seguido $_fallosSeguidos)',
+        fallo.error,
+        fallo.pila,
+      );
     }
   }
 
@@ -202,19 +253,22 @@ class SincronizacionUsosProvider extends ChangeNotifier {
 
     do {
       _repetir = false;
-      if (_alumnoId == null) break;
+      final alumnoId = _alumnoId;
+      if (alumnoId == null) break;
       try {
         final resultado = await sincronizarUseCase();
         reintentar = resultado.convieneReintentar;
+        _registrarFallos(alumnoId, resultado.fallos);
         if (!_disposed) _resultados.add(resultado);
-      } catch (_) {
+      } catch (error, pila) {
         // La cola sigue guardada; se reintenta más tarde.
         reintentar = true;
+        _registrarFallos(alumnoId, [FalloSincronizacion(error, pila)]);
       }
     } while (_repetir && !_disposed);
 
     _sincronizando = false;
-    await _recargar();
+    if (!await _recargar()) reintentar = true;
     if (reintentar) _programarReintento();
     _notificar();
   }
@@ -228,7 +282,13 @@ class SincronizacionUsosProvider extends ChangeNotifier {
     ];
     try {
       await cola.olvidarRechazos(vistos);
-    } on PersistenciaException {
+    } catch (error, pila) {
+      registrarError('Borrar avisos de rechazo', error, pila);
+      _errorEnvio = _mensajeDe(
+        error,
+        'No se pudo borrar el aviso. Inténtalo de nuevo.',
+      );
+      _notificar();
       return;
     }
     await _recargar();

@@ -13,10 +13,11 @@ class UsosPendientesCard extends StatelessWidget {
     final provider = context.watch<SincronizacionUsosProvider?>();
     if (provider == null) return const SizedBox.shrink();
 
+    final error = provider.error;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (provider.pendientes.isNotEmpty)
+        if (provider.pendientes.isNotEmpty || error != null)
           Card(
             key: const Key('usos_pendientes_card'),
             child: Padding(
@@ -24,13 +25,25 @@ class UsosPendientesCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    'Uso pendiente de sincronizar',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                  Text(
+                    provider.pendientes.isEmpty
+                        ? 'Registros de uso'
+                        : 'Uso pendiente de sincronizar',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
                   for (final pendiente in provider.pendientes)
                     Text(pendiente.equipoIdentificador),
+                  if (error != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      error,
+                      key: const Key('usos_pendientes_error'),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   FilledButton.tonalIcon(
                     key: const Key('usos_pendientes_reintentar'),

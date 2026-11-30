@@ -377,6 +377,7 @@ void main() {
         ]) {
       test('un fallo $nombre al refrescar la cola no se escapa', () async {
         final noCapturados = <Object>[];
+        final registrados = <String>[];
         late RegistrarUsoProvider provider;
         await runZonedGuarded(() async {
           provider = RegistrarUsoProvider(
@@ -388,6 +389,7 @@ void main() {
             equipo: equipo,
             qrToken: 'qr-token',
             alCambiarCola: aviso,
+            registrarError: (contexto, _, _) => registrados.add(contexto),
           );
           await provider.confirmar();
           await pumpEventQueue();
@@ -395,6 +397,7 @@ void main() {
         addTearDown(provider.dispose);
 
         expect(noCapturados, isEmpty);
+        expect(registrados, ['Refrescar usos pendientes']);
         expect(provider.status, RegistroUsoStatus.registrado);
       });
     }
@@ -418,6 +421,26 @@ void main() {
       expect(provider.status, RegistroUsoStatus.registrado);
       expect(provider.enviando, isFalse);
       refresco.complete();
+    });
+
+    test('un error inesperado al registrar queda registrado', () async {
+      final registrados = <String>[];
+      final provider = RegistrarUsoProvider(
+        registrarUsoUseCase: RegistrarUsoUseCase(
+          _FakeUsosRepository(error: StateError('x')),
+          FakeColaUsosPendientes(),
+          sesionAlumno,
+        ),
+        equipo: equipo,
+        qrToken: 'qr-token',
+        registrarError: (contexto, _, _) => registrados.add(contexto),
+      );
+      addTearDown(provider.dispose);
+
+      await provider.confirmar();
+
+      expect(registrados, ['Registrar uso']);
+      expect(provider.reintentable, isTrue);
     });
 
     test('rechazo visto en pantalla no deja aviso duplicado', () async {

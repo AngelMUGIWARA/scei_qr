@@ -28,6 +28,7 @@ class FakeColaUsosPendientes implements ColaUsosPendientesRepository {
 
   /// Simula un error inesperado al leer.
   bool fallaLectura = false;
+  bool fallaLeerRechazos = false;
   void Function()? alLeer;
 
   List<UsoPendiente> get items => List.unmodifiable(_items);
@@ -75,8 +76,10 @@ class FakeColaUsosPendientes implements ColaUsosPendientesRepository {
   }
 
   @override
-  Future<List<UsoDescartado>> listarRechazados({required int alumnoId}) async =>
-      rechazados.where((r) => r.pendiente.alumnoId == alumnoId).toList();
+  Future<List<UsoDescartado>> listarRechazados({required int alumnoId}) async {
+    if (fallaLeerRechazos) throw StateError('rechazos');
+    return rechazados.where((r) => r.pendiente.alumnoId == alumnoId).toList();
+  }
 
   @override
   Future<void> olvidarRechazos(Iterable<String> idempotencyKeys) async {

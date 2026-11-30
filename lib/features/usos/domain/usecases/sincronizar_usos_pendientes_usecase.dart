@@ -31,6 +31,7 @@ class SincronizarUsosPendientesUseCase {
     var fallidos = 0;
     var interrumpido = false;
     var sinConexion = false;
+    final fallos = <FalloSincronizacion>[];
 
     for (final pendiente in pendientes) {
       // La sesión pudo cambiar mientras se enviaba el anterior. El token sale
@@ -47,24 +48,26 @@ class SincronizarUsosPendientesUseCase {
           accessToken: sesion.token,
           idempotencyKey: pendiente.idempotencyKey,
         );
-        await _quitar(pendiente);
+        await _quitar(pendiente, fallos);
         confirmados.add(UsoConfirmado(pendiente: pendiente, uso: uso));
       } on NetworkException {
         // Sin conexión: se conserva la cola y se reintenta al reconectar.
         interrumpido = true;
         sinConexion = true;
         break;
-      } on AuthException {
+      } on AuthException catch (error, pila) {
         // Sin sesión válida no se puede sincronizar; se reintenta más tarde.
+        fallos.add(FalloSincronizacion(error, pila));
         interrumpido = true;
         break;
-      } on ServerException {
+      } on ServerException catch (error, pila) {
         fallidos++;
-        await _guardarIntento(pendiente);
+        fallos.add(FalloSincronizacion(error, pila));
+        await _guardarIntento(pendiente, fallos);
       } on AppException catch (error) {
         // 400/403/404/409/422: rechazo definitivo. Un 409 nunca es "ya estaba
         // registrado": con la misma clave el servidor devuelve ese uso.
-        if (await _rechazar(pendiente, error.message)) {
+        if (await _rechazar(pendiente, error.message, fallos)) {
           descartados.add(
             UsoDescartado(pendiente: pendiente, motivo: error.message),
           );
@@ -72,9 +75,10 @@ class SincronizarUsosPendientesUseCase {
           // Sigue en la cola y se reenviará: no se anuncia como descartado.
           fallidos++;
         }
-      } catch (_) {
+      } catch (error, pila) {
         fallidos++;
-        await _guardarIntento(pendiente);
+        fallos.add(FalloSincronizacion(error, pila));
+        await _guardarIntento(pendiente, fallos);
       }
     }
 
@@ -84,34 +88,48 @@ class SincronizarUsosPendientesUseCase {
       descartados: descartados,
       interrumpido: interrumpido,
       sinConexion: sinConexion,
+      fallos: fallos,
     );
   }
 
-  Future<void> _quitar(UsoPendiente pendiente) async {
+  Future<void> _quitar(
+    UsoPendiente pendiente,
+    List<FalloSincronizacion> fallos,
+  ) async {
     try {
       await _cola.eliminar(pendiente.idempotencyKey);
-    } on PersistenciaException {
+    } on PersistenciaException catch (error, pila) {
+      fallos.add(FalloSincronizacion(error, pila));
       // Sigue en la cola; al reenviarlo, la clave evita que se duplique.
     }
   }
 
   /// Cambia el pendiente por su aviso, que se conserva hasta que el alumno lo
   /// vea. `false` si no se pudo escribir en el dispositivo.
-  Future<bool> _rechazar(UsoPendiente pendiente, String motivo) async {
+  Future<bool> _rechazar(
+    UsoPendiente pendiente,
+    String motivo,
+    List<FalloSincronizacion> fallos,
+  ) async {
     try {
       await _cola.rechazar(pendiente, motivo);
       return true;
-    } on PersistenciaException {
+    } on PersistenciaException catch (error, pila) {
+      fallos.add(FalloSincronizacion(error, pila));
       return false;
     }
   }
 
-  Future<void> _guardarIntento(UsoPendiente pendiente) async {
+  Future<void> _guardarIntento(
+    UsoPendiente pendiente,
+    List<FalloSincronizacion> fallos,
+  ) async {
     try {
       await _cola.guardar(
         pendiente.copyWith(intentos: pendiente.intentos + 1),
       );
-    } on PersistenciaException {
+    } on PersistenciaException catch (error, pila) {
+      fallos.add(FalloSincronizacion(error, pila));
       // Solo se pierde el contador: el pendiente sigue guardado.
     }
   }

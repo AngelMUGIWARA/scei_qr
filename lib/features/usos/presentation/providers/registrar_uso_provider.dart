@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/errors/app_exception.dart';
+import '../../../../core/utils/registrar_error.dart';
 import '../../../../dominio/equipo.dart';
 import '../../../../dominio/uso.dart';
 import '../../domain/resultado_sincronizacion.dart';
@@ -25,6 +26,7 @@ class RegistrarUsoProvider extends ChangeNotifier {
     required this.equipo,
     required this.qrToken,
     this.alCambiarCola,
+    this.registrarError = registrarErrorEnLog,
     Stream<ResultadoSincronizacion>? resultados,
   }) : _alumnoId = registrarUsoUseCase.alumnoActual {
     _suscripcion = resultados?.listen(_alSincronizar);
@@ -37,6 +39,8 @@ class RegistrarUsoProvider extends ChangeNotifier {
   /// Avisa que la cola de pendientes pudo cambiar tras un intento; `encolado`
   /// indica que este registro quedó en ella y hay que sincronizarlo.
   final Future<void> Function({required bool encolado})? alCambiarCola;
+
+  final RegistrarError registrarError;
 
   /// Alumno que abrió la confirmación; los reintentos no pueden ser de otro.
   final int? _alumnoId;
@@ -111,7 +115,8 @@ class RegistrarUsoProvider extends ChangeNotifier {
       _status = RegistroUsoStatus.error;
     } on AppException catch (error) {
       _mostrarRechazo(error.message);
-    } catch (_) {
+    } catch (error, pila) {
+      registrarError('Registrar uso', error, pila);
       encolado = true;
       _error = 'No se pudo registrar el uso. Inténtalo de nuevo.';
       _reintentable = true;
@@ -143,7 +148,8 @@ class RegistrarUsoProvider extends ChangeNotifier {
   Future<void> _avisarCola({required bool encolado}) async {
     try {
       await alCambiarCola?.call(encolado: encolado);
-    } catch (_) {
+    } catch (error, pila) {
+      registrarError('Refrescar usos pendientes', error, pila);
       // La cola sigue guardada y se vuelve a leer con la siguiente señal.
     }
   }
