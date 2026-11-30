@@ -274,12 +274,20 @@ String codigoEquipo(Uso uso) =>
     uso.equipo?.identificador ?? 'Equipo #${uso.equipoId}';
 
 /// Fechas del servidor (UTC) mostradas en la hora local del dispositivo.
-String formatearFechaHoraLocal(DateTime valor) {
+String formatearFechaHoraLocal(DateTime valor) =>
+    '${formatearFechaLocal(valor)} ${formatearHoraLocal(valor)}';
+
+String formatearFechaLocal(DateTime valor) {
   final local = valor.toLocal();
-  String dos(int numero) => numero.toString().padLeft(2, '0');
-  return '${dos(local.day)}/${dos(local.month)}/${local.year} '
-      '${dos(local.hour)}:${dos(local.minute)}';
+  return '${_dos(local.day)}/${_dos(local.month)}/${local.year}';
 }
+
+String formatearHoraLocal(DateTime valor) {
+  final local = valor.toLocal();
+  return '${_dos(local.hour)}:${_dos(local.minute)}';
+}
+
+String _dos(int numero) => numero.toString().padLeft(2, '0');
 
 /// Duración legible: "1 h 05 min", "45 min" o "30 s".
 String formatearDuracion(Duration duracion) {

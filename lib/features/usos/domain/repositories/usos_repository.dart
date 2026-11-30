@@ -1,4 +1,5 @@
 import '../../../../dominio/uso.dart';
+import '../pagina_usos.dart';
 
 abstract class UsosRepository {
   /// [accessToken] es el del alumno dueño del registro: no se lee de la sesión
@@ -15,4 +16,11 @@ abstract class UsosRepository {
 
   /// HU-AL-04: finaliza el uso; el servidor asigna la fecha y hora de fin.
   Future<Uso> finalizarUso(int usoId);
+
+  /// HU-AL-05: hasta [cantidad] registros del alumno autenticado a partir de
+  /// la posición [desde], del más reciente al más antiguo.
+  Future<PaginaUsos> obtenerMisRegistros({
+    required int desde,
+    required int cantidad,
+  });
 }

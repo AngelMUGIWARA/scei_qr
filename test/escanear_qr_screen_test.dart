@@ -12,6 +12,7 @@ import 'package:scei_qr/features/equipos/domain/repositories/equipos_repository.
 import 'package:scei_qr/features/equipos/domain/usecases/validar_qr_usecase.dart';
 import 'package:scei_qr/features/escaneo/domain/permiso_camara.dart';
 import 'package:scei_qr/features/escaneo/presentation/screens/escanear_qr_screen.dart';
+import 'package:scei_qr/features/usos/domain/pagina_usos.dart';
 import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
 import 'package:scei_qr/features/usos/domain/usecases/registrar_uso_usecase.dart';
 
@@ -81,6 +82,13 @@ class _FakeEquiposRepository implements EquiposRepository {
 }
 
 class _FakeUsosRepository implements UsosRepository {
+  // HU-AL-05: no se usa en estas pruebas.
+  @override
+  Future<PaginaUsos> obtenerMisRegistros({
+    required int desde,
+    required int cantidad,
+  }) async => throw UnimplementedError();
+
   // HU-AL-04: no se usa en estas pruebas.
   @override
   Future<Uso?> obtenerUsoActivo() async => null;

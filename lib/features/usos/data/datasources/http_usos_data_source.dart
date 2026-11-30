@@ -58,8 +58,20 @@ class HttpUsosDataSource implements UsosRemoteDataSource {
   /// HU-AL-04: lista de usos del alumno autenticado. El uso activo (si
   /// existe) es el que tiene `estado == "ACTIVO"`.
   @override
-  Future<List<UsoModel>> misRegistros() async {
-    final uri = Uri.parse('$_normalizedBaseUrl/usos/mis-registros');
+  Future<List<UsoModel>> misRegistros() =>
+      _listarUsos(Uri.parse('$_normalizedBaseUrl/usos/mis-registros'));
+
+  @override
+  Future<List<UsoModel>> misRegistrosPaginados({
+    required int limit,
+    required int offset,
+  }) => _listarUsos(
+    Uri.parse(
+      '$_normalizedBaseUrl/usos/mis-registros',
+    ).replace(queryParameters: {'limit': '$limit', 'offset': '$offset'}),
+  );
+
+  Future<List<UsoModel>> _listarUsos(Uri uri) async {
     final response = await _solicitar('GET', uri);
 
     if (response.statusCode != 200) {
