@@ -82,6 +82,10 @@ class RegistrarUsoProvider extends ChangeNotifier {
       _error = error.message;
       _reintentable = true;
       _status = RegistroUsoStatus.error;
+    } on PersistenciaException catch (error) {
+      _error = error.message;
+      _reintentable = true;
+      _status = RegistroUsoStatus.error;
     } on AppException catch (error) {
       _error = error.message;
       _status = RegistroUsoStatus.error;

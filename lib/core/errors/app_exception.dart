@@ -61,6 +61,13 @@ class ForbiddenException extends AppException {
   ]);
 }
 
+/// No se pudo escribir en el almacenamiento del dispositivo.
+class PersistenciaException extends AppException {
+  const PersistenciaException([
+    super.message = 'No se pudo guardar la información en este dispositivo.',
+  ]);
+}
+
 /// Error de configuración de la aplicación (URL/entorno inválidos).
 class ConfigException extends AppException {
   const ConfigException([

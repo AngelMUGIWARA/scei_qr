@@ -1,6 +1,7 @@
 import '../../../../core/errors/app_exception.dart';
 import '../../../../dominio/equipo.dart';
 import '../../../../dominio/sesion.dart';
+import '../../../../dominio/uso.dart';
 import '../registro_uso_resultado.dart';
 import '../repositories/cola_usos_pendientes_repository.dart';
 import '../repositories/usos_repository.dart';
@@ -37,16 +38,15 @@ class RegistrarUsoUseCase {
       throw const AuthException('Tu sesión expiró. Inicia sesión de nuevo.');
     }
 
+    final Uso uso;
     try {
-      final uso = await _repository.iniciarUso(
+      uso = await _repository.iniciarUso(
         qrToken,
         accessToken: sesion.token,
         idempotencyKey: idempotencyKey,
       );
-      await _cola.eliminar(idempotencyKey);
-      return RegistroUsoResultado.registrado(uso);
     } on NetworkException {
-      await _cola.guardar(
+      await _encolar(
         UsoPendiente.desdeEquipo(
           idempotencyKey: idempotencyKey,
           alumnoId: alumnoId,
@@ -63,8 +63,38 @@ class RegistrarUsoUseCase {
     } on AppException {
       // 400/403/404/409/422: el servidor rechazó el registro; si venía de la
       // cola ya no tiene caso reenviarlo.
-      await _cola.eliminar(idempotencyKey);
+      await _quitar(idempotencyKey);
       rethrow;
+    }
+
+    await _quitar(idempotencyKey);
+    return RegistroUsoResultado.registrado(uso);
+  }
+
+  Future<void> _encolar(UsoPendiente pendiente) async {
+    try {
+      await _cola.guardar(pendiente);
+    } on PersistenciaException {
+      // Un reintento puede encontrarlo ya guardado por el primer intento.
+      final guardados = await _cola.listar(alumnoId: pendiente.alumnoId);
+      if (guardados.any(
+        (item) => item.idempotencyKey == pendiente.idempotencyKey,
+      )) {
+        return;
+      }
+      throw const PersistenciaException(
+        'No hay conexión y no se pudo guardar tu registro en este '
+        'dispositivo. Inténtalo de nuevo.',
+      );
+    }
+  }
+
+  Future<void> _quitar(String idempotencyKey) async {
+    try {
+      await _cola.eliminar(idempotencyKey);
+    } on PersistenciaException {
+      // No cambia lo que respondió el servidor: si se reenvía, la clave evita
+      // duplicarlo.
     }
   }
 }

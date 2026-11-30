@@ -167,6 +167,64 @@ void main() {
       expect(cola.items, isEmpty);
     });
 
+    test('sin red y sin poder guardar no dice pendiente y se reintenta', () async {
+      final repo = _FakeUsosRepository(error: const NetworkException());
+      final cola = FakeColaUsosPendientes()..fallaEscritura = true;
+      final provider = _provider(repo, cola);
+      addTearDown(provider.dispose);
+
+      await provider.confirmar();
+
+      expect(provider.status, RegistroUsoStatus.error);
+      expect(provider.error, contains('no se pudo guardar'));
+      expect(provider.reintentable, isTrue);
+
+      cola.fallaEscritura = false;
+      await provider.reintentar();
+
+      expect(provider.status, RegistroUsoStatus.pendiente);
+      expect(cola.items, hasLength(1));
+      expect(repo.clavesIdempotencia.toSet(), hasLength(1));
+    });
+
+    test('si ya estaba guardado, sigue pendiente aunque falle escribir', () async {
+      final repo = _FakeUsosRepository(error: const NetworkException());
+      final cola = FakeColaUsosPendientes();
+      final provider = _provider(repo, cola);
+      addTearDown(provider.dispose);
+
+      await provider.confirmar();
+      cola.fallaEscritura = true;
+      await provider.reintentar();
+
+      expect(provider.status, RegistroUsoStatus.pendiente);
+      expect(cola.items, hasLength(1));
+    });
+
+    test('no poder limpiar la cola no oculta un registro exitoso', () async {
+      final repo = _FakeUsosRepository(uso: usoRegistrado);
+      final cola = FakeColaUsosPendientes()..fallaEscritura = true;
+      final provider = _provider(repo, cola);
+      addTearDown(provider.dispose);
+
+      await provider.confirmar();
+
+      expect(provider.status, RegistroUsoStatus.registrado);
+    });
+
+    test('no poder limpiar la cola no oculta el motivo del rechazo', () async {
+      final repo = _FakeUsosRepository(
+        error: const ConflictException('El equipo ya está en uso.'),
+      );
+      final cola = FakeColaUsosPendientes()..fallaEscritura = true;
+      final provider = _provider(repo, cola);
+      addTearDown(provider.dispose);
+
+      await provider.confirmar();
+
+      expect(provider.error, 'El equipo ya está en uso.');
+    });
+
     test('reintentar con otra cuenta no envía ni toca la cola', () async {
       var sesion = sesionAlumno();
       final repo = _FakeUsosRepository(

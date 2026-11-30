@@ -155,6 +155,32 @@ void main() {
       expect(cola.items.single.alumnoId, 9);
     });
 
+    test('no poder escribir en la cola no convierte un envío en rechazo', () async {
+      final repo = _FakeUsosRepository(
+        errorPorToken: {
+          'qr-b': const ConflictException('El equipo ya está en uso.'),
+          'qr-c': const ServerException(),
+        },
+      );
+      final cola = FakeColaUsosPendientes([
+        _pendiente('a'),
+        _pendiente('b'),
+        _pendiente('c'),
+        _pendiente('d'),
+      ])..fallaEscritura = true;
+
+      final resultado = await SincronizarUsosPendientesUseCase(
+        repo,
+        cola,
+        sesionAlumno,
+      )();
+
+      expect(repo.claves, ['a', 'b', 'c', 'd']);
+      expect(resultado.sincronizados, 2);
+      expect(resultado.fallidos, 2);
+      expect(resultado.descartados, isEmpty);
+    });
+
     test('sin alumno con sesión no envía nada', () async {
       final repo = _FakeUsosRepository();
       final cola = FakeColaUsosPendientes([_pendiente('a')]);

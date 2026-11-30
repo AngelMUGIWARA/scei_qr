@@ -46,7 +46,7 @@ class SincronizarUsosPendientesUseCase {
           accessToken: sesion.token,
           idempotencyKey: pendiente.idempotencyKey,
         );
-        await _cola.eliminar(pendiente.idempotencyKey);
+        await _quitar(pendiente);
         sincronizados++;
       } on NetworkException {
         // Sin conexión: se conserva la cola y se reintenta al reconectar.
@@ -62,10 +62,14 @@ class SincronizarUsosPendientesUseCase {
       } on AppException catch (error) {
         // 400/403/404/409/422: rechazo definitivo. Un 409 nunca es "ya estaba
         // registrado": con la misma clave el servidor devuelve ese uso.
-        await _cola.eliminar(pendiente.idempotencyKey);
-        descartados.add(
-          UsoDescartado(pendiente: pendiente, motivo: error.message),
-        );
+        if (await _quitar(pendiente)) {
+          descartados.add(
+            UsoDescartado(pendiente: pendiente, motivo: error.message),
+          );
+        } else {
+          // Sigue en la cola y se reenviará: no se anuncia como descartado.
+          fallidos++;
+        }
       } catch (_) {
         fallidos++;
         await _guardarIntento(pendiente);
@@ -80,7 +84,24 @@ class SincronizarUsosPendientesUseCase {
     );
   }
 
-  Future<void> _guardarIntento(UsoPendiente pendiente) {
-    return _cola.guardar(pendiente.copyWith(intentos: pendiente.intentos + 1));
+  /// `false` si no se pudo borrar del dispositivo; al reenviarlo, la clave
+  /// evita que se duplique.
+  Future<bool> _quitar(UsoPendiente pendiente) async {
+    try {
+      await _cola.eliminar(pendiente.idempotencyKey);
+      return true;
+    } on PersistenciaException {
+      return false;
+    }
+  }
+
+  Future<void> _guardarIntento(UsoPendiente pendiente) async {
+    try {
+      await _cola.guardar(
+        pendiente.copyWith(intentos: pendiente.intentos + 1),
+      );
+    } on PersistenciaException {
+      // Solo se pierde el contador: el pendiente sigue guardado.
+    }
   }
 }

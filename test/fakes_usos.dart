@@ -1,3 +1,4 @@
+import 'package:scei_qr/core/errors/app_exception.dart';
 import 'package:scei_qr/dominio/rol.dart';
 import 'package:scei_qr/dominio/sesion.dart';
 import 'package:scei_qr/features/usos/domain/repositories/cola_usos_pendientes_repository.dart';
@@ -20,6 +21,9 @@ class FakeColaUsosPendientes implements ColaUsosPendientesRepository {
 
   final List<UsoPendiente> _items;
 
+  /// Simula que el dispositivo no puede escribir.
+  bool fallaEscritura = false;
+
   List<UsoPendiente> get items => List.unmodifiable(_items);
 
   @override
@@ -28,11 +32,13 @@ class FakeColaUsosPendientes implements ColaUsosPendientesRepository {
 
   @override
   Future<void> eliminar(String idempotencyKey) async {
+    if (fallaEscritura) throw const PersistenciaException();
     _items.removeWhere((item) => item.idempotencyKey == idempotencyKey);
   }
 
   @override
   Future<void> guardar(UsoPendiente pendiente) async {
+    if (fallaEscritura) throw const PersistenciaException();
     final indice = _items.indexWhere(
       (item) => item.idempotencyKey == pendiente.idempotencyKey,
     );

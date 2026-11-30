@@ -2,11 +2,13 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../../core/errors/app_exception.dart';
 import '../../models/uso_pendiente_model.dart';
 
 abstract class ColaUsosLocalDataSource {
   Future<List<UsoPendienteModel>> leer();
 
+  /// Lanza [PersistenciaException] si no quedó escrito en el dispositivo.
   Future<void> guardar(List<UsoPendienteModel> pendientes);
 }
 
@@ -59,6 +61,32 @@ class SharedPreferencesColaUsosLocalDataSource
     final raw = jsonEncode(
       pendientes.map((pendiente) => pendiente.toJson()).toList(),
     );
-    await prefs.setString(_clave, raw);
+    final anterior = prefs.getString(_clave);
+    if (await _escribir(prefs, raw)) return;
+
+    // `SharedPreferences` cambia su copia en memoria antes de escribir en
+    // disco: se repone para no mostrar como guardado lo que no lo está.
+    await _reponer(prefs, anterior);
+    throw const PersistenciaException();
+  }
+
+  Future<bool> _escribir(SharedPreferences prefs, String raw) async {
+    try {
+      return await prefs.setString(_clave, raw);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _reponer(SharedPreferences prefs, String? anterior) async {
+    try {
+      if (anterior == null) {
+        await prefs.remove(_clave);
+      } else {
+        await prefs.setString(_clave, anterior);
+      }
+    } catch (_) {
+      // El disco ya conserva el valor anterior.
+    }
   }
 }
