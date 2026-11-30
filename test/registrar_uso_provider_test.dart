@@ -6,16 +6,20 @@ import 'package:scei_qr/dominio/equipo.dart';
 import 'package:scei_qr/dominio/uso.dart';
 import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
 import 'package:scei_qr/features/usos/domain/usecases/registrar_uso_usecase.dart';
+import 'package:scei_qr/features/usos/domain/uso_pendiente.dart';
 import 'package:scei_qr/features/usos/presentation/providers/registrar_uso_provider.dart';
 
 import 'fakes_usos.dart';
 
 class _FakeUsosRepository implements UsosRepository {
-  _FakeUsosRepository({this.uso, this.error});
+  _FakeUsosRepository({this.uso, this.error, this.usoPorClave = const {}});
+
+  final Map<String, Uso> usoPorClave;
 
   Uso? uso;
   Object? error;
   Completer<Uso>? espera;
+  void Function()? alEnviar;
   final List<String> tokens = [];
   final List<String?> clavesIdempotencia = [];
   final List<String> accesos = [];
@@ -26,13 +30,14 @@ class _FakeUsosRepository implements UsosRepository {
     required String accessToken,
     String? idempotencyKey,
   }) async {
+    alEnviar?.call();
     tokens.add(qrToken);
     clavesIdempotencia.add(idempotencyKey);
     accesos.add(accessToken);
     final pendiente = espera;
     if (pendiente != null) return pendiente.future;
     if (error != null) throw error!;
-    return uso!;
+    return usoPorClave[idempotencyKey] ?? uso!;
   }
 }
 
@@ -167,7 +172,7 @@ void main() {
       expect(cola.items, isEmpty);
     });
 
-    test('sin red y sin poder guardar no dice pendiente y se reintenta', () async {
+    test('sin poder guardar no envía, lo informa y se reintenta', () async {
       final repo = _FakeUsosRepository(error: const NetworkException());
       final cola = FakeColaUsosPendientes()..fallaEscritura = true;
       final provider = _provider(repo, cola);
@@ -176,8 +181,9 @@ void main() {
       await provider.confirmar();
 
       expect(provider.status, RegistroUsoStatus.error);
-      expect(provider.error, contains('no se pudo guardar'));
+      expect(provider.error, contains('No se pudo guardar'));
       expect(provider.reintentable, isTrue);
+      expect(repo.tokens, isEmpty);
 
       cola.fallaEscritura = false;
       await provider.reintentar();
@@ -203,7 +209,8 @@ void main() {
 
     test('no poder limpiar la cola no oculta un registro exitoso', () async {
       final repo = _FakeUsosRepository(uso: usoRegistrado);
-      final cola = FakeColaUsosPendientes()..fallaEscritura = true;
+      final cola = FakeColaUsosPendientes();
+      repo.alEnviar = () => cola.fallaEscritura = true;
       final provider = _provider(repo, cola);
       addTearDown(provider.dispose);
 
@@ -216,7 +223,8 @@ void main() {
       final repo = _FakeUsosRepository(
         error: const ConflictException('El equipo ya está en uso.'),
       );
-      final cola = FakeColaUsosPendientes()..fallaEscritura = true;
+      final cola = FakeColaUsosPendientes();
+      repo.alEnviar = () => cola.fallaEscritura = true;
       final provider = _provider(repo, cola);
       addTearDown(provider.dispose);
 
@@ -261,6 +269,7 @@ void main() {
       addTearDown(provider.dispose);
 
       final envio = provider.confirmar();
+      await pumpEventQueue();
       sesion = sesionAlumno(7);
       repo.espera!.completeError(const NetworkException());
       await envio;
@@ -310,7 +319,7 @@ void main() {
       },
     );
 
-    test('error de servidor permite reintentar y no encola', () async {
+    test('error de servidor permite reintentar y conserva la clave', () async {
       final repo = _FakeUsosRepository(error: const ServerException());
       final cola = FakeColaUsosPendientes();
       final provider = _provider(repo, cola);
@@ -320,6 +329,111 @@ void main() {
 
       expect(provider.status, RegistroUsoStatus.error);
       expect(provider.reintentable, isTrue);
+      // El servidor pudo haberlo registrado: la clave no se puede perder.
+      expect(
+        cola.items.single.idempotencyKey,
+        repo.clavesIdempotencia.single,
+      );
+    });
+
+    test('el registro y su clave ya están guardados al enviar', () async {
+      final repo = _FakeUsosRepository(uso: usoRegistrado);
+      final cola = FakeColaUsosPendientes();
+      String? claveGuardada;
+      repo.alEnviar = () => claveGuardada = cola.items.single.idempotencyKey;
+      final provider = _provider(repo, cola);
+      addTearDown(provider.dispose);
+
+      await provider.confirmar();
+
+      expect(claveGuardada, isNotNull);
+      expect(repo.clavesIdempotencia.single, claveGuardada);
+      expect(cola.items, isEmpty);
+    });
+
+    UsoPendiente guardado(String clave, {int alumnoId = 9, String? qr}) =>
+        UsoPendiente(
+          idempotencyKey: clave,
+          alumnoId: alumnoId,
+          qrToken: qr ?? 'qr-token',
+          equipoId: 12,
+          equipoIdentificador: 'LAB-PC-001',
+          creadoEn: DateTime.utc(2026, 11, 24),
+        );
+
+    test('una confirmación posterior reutiliza la clave sin respuesta', () async {
+      final repo = _FakeUsosRepository(uso: usoRegistrado);
+      final cola = FakeColaUsosPendientes([guardado('previa')]);
+      final provider = _provider(repo, cola);
+      addTearDown(provider.dispose);
+
+      await provider.confirmar();
+
+      expect(provider.status, RegistroUsoStatus.registrado);
+      expect(repo.clavesIdempotencia, ['previa']);
+      expect(cola.items, isEmpty);
+    });
+
+    test('no reutiliza la clave de otro alumno ni de otro equipo', () async {
+      final repo = _FakeUsosRepository(uso: usoRegistrado);
+      final cola = FakeColaUsosPendientes([
+        guardado('ajena', alumnoId: 7),
+        guardado('otro-equipo', qr: 'otro-qr'),
+      ]);
+      final provider = _provider(repo, cola);
+      addTearDown(provider.dispose);
+
+      await provider.confirmar();
+
+      expect(
+        repo.clavesIdempotencia.single,
+        isNot(anyOf('ajena', 'otro-equipo')),
+      );
+      expect(cola.items, hasLength(2));
+    });
+
+    test('si la sincronización lo envió, reintentar usa la misma clave', () async {
+      final repo = _FakeUsosRepository(error: const NetworkException());
+      final cola = FakeColaUsosPendientes();
+      final provider = _provider(repo, cola);
+      addTearDown(provider.dispose);
+      await provider.confirmar();
+      await cola.eliminar(repo.clavesIdempotencia.single!);
+
+      repo
+        ..error = null
+        ..uso = usoRegistrado;
+      await provider.reintentar();
+
+      expect(provider.status, RegistroUsoStatus.registrado);
+      expect(repo.clavesIdempotencia.toSet(), hasLength(1));
+      expect(cola.items, isEmpty);
+    });
+
+    test('una clave de un uso ya finalizado no aparenta un uso nuevo', () async {
+      final repo = _FakeUsosRepository(
+        uso: usoRegistrado,
+        usoPorClave: {
+          'vieja': Uso(
+            id: 4,
+            alumnoId: 9,
+            equipoId: 12,
+            inicio: DateTime.utc(2026, 11, 7),
+            fin: DateTime.utc(2026, 11, 7, 1),
+            estado: EstadoUso.finalizado,
+          ),
+        },
+      );
+      final cola = FakeColaUsosPendientes([guardado('vieja')]);
+      final provider = _provider(repo, cola);
+      addTearDown(provider.dispose);
+
+      await provider.confirmar();
+
+      expect(provider.status, RegistroUsoStatus.registrado);
+      expect(provider.uso, same(usoRegistrado));
+      expect(repo.clavesIdempotencia, hasLength(2));
+      expect(repo.clavesIdempotencia.first, 'vieja');
       expect(cola.items, isEmpty);
     });
   });

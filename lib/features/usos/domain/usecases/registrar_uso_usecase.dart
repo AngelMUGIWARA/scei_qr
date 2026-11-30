@@ -1,4 +1,5 @@
 import '../../../../core/errors/app_exception.dart';
+import '../../../../core/utils/idempotency_key.dart';
 import '../../../../dominio/equipo.dart';
 import '../../../../dominio/sesion.dart';
 import '../../../../dominio/uso.dart';
@@ -12,8 +13,10 @@ import '../uso_pendiente.dart';
 /// distintas.
 typedef SesionAlumnoActual = Sesion? Function();
 
-/// HU-AL-03: registra el uso intentando el envío inmediato y, si no hay
-/// conexión, lo deja en una cola local persistente para reintentarlo.
+/// HU-AL-03: registra el uso guardándolo primero, con su clave de idempotencia,
+/// en la cola local persistente. Solo sale de ella cuando el servidor responde
+/// de forma definitiva, así que si la app se cierra a mitad del envío la clave
+/// se conserva y el servidor puede reconocer el reintento.
 class RegistrarUsoUseCase {
   RegistrarUsoUseCase(this._repository, this._cola, this._sesionActual);
 
@@ -23,70 +26,115 @@ class RegistrarUsoUseCase {
 
   int? get alumnoActual => _sesionActual()?.usuarioId;
 
-  /// [idempotencyKey] identifica el registro: cada reintento debe usar la
-  /// misma para que el servidor no lo duplique. [alumnoId] es quien lo inició:
-  /// si la cuenta cambió, no se envía.
-  Future<RegistroUsoResultado> call({
+  /// Registro que hay que enviar para [qrToken]: el que [alumnoId] dejó sin
+  /// respuesta o, si no hay, uno nuevo. No lo guarda ni lo envía.
+  Future<UsoPendiente> preparar({
     required String qrToken,
     required Equipo equipo,
-    required String idempotencyKey,
     required int? alumnoId,
     DateTime? ahora,
   }) async {
-    final sesion = _sesionActual();
-    if (sesion == null || alumnoId == null || sesion.usuarioId != alumnoId) {
-      throw const AuthException('Tu sesión expiró. Inicia sesión de nuevo.');
-    }
+    if (alumnoId == null) throw _sesionExpirada;
+    _sesionDe(alumnoId);
 
-    final Uso uso;
+    return _resolver(
+      UsoPendiente.desdeEquipo(
+        idempotencyKey: generarIdempotencyKey(),
+        alumnoId: alumnoId,
+        qrToken: qrToken,
+        equipo: equipo,
+        creadoEn: ahora ?? DateTime.now(),
+      ),
+    );
+  }
+
+  /// Guarda [pendiente] y lo envía. Cada reintento debe pasar el mismo. Si la
+  /// cuenta ya no es la de su dueño, no se envía.
+  Future<RegistroUsoResultado> call(UsoPendiente pendiente) async {
+    final caducadas = <String>{};
+    var actual = pendiente;
+
+    while (true) {
+      await _asegurarGuardado(actual);
+      final uso = await _enviar(actual);
+      if (uso == null) return const RegistroUsoResultado.pendiente();
+
+      await _quitar(actual.idempotencyKey);
+      if (uso.estaActivo) return RegistroUsoResultado.registrado(uso);
+
+      // La clave era de un uso anterior ya finalizado que no se pudo borrar
+      // de la cola: lo que el alumno pide ahora es un uso nuevo.
+      caducadas.add(actual.idempotencyKey);
+      actual = await _resolver(
+        actual.copyWith(
+          idempotencyKey: generarIdempotencyKey(),
+          creadoEn: DateTime.now(),
+          intentos: 0,
+        ),
+        excepto: caducadas,
+      );
+    }
+  }
+
+  /// Devuelve `null` si no hubo conexión: el registro queda en la cola.
+  Future<Uso?> _enviar(UsoPendiente pendiente) async {
+    final sesion = _sesionDe(pendiente.alumnoId);
     try {
-      uso = await _repository.iniciarUso(
-        qrToken,
+      return await _repository.iniciarUso(
+        pendiente.qrToken,
         accessToken: sesion.token,
-        idempotencyKey: idempotencyKey,
+        idempotencyKey: pendiente.idempotencyKey,
       );
     } on NetworkException {
-      await _encolar(
-        UsoPendiente.desdeEquipo(
-          idempotencyKey: idempotencyKey,
-          alumnoId: alumnoId,
-          qrToken: qrToken,
-          equipo: equipo,
-          creadoEn: ahora ?? DateTime.now(),
-        ),
-      );
-      return const RegistroUsoResultado.pendiente();
+      return null;
     } on ServerException {
+      // Pudo haberse registrado: se conserva la clave para el reintento.
       rethrow;
     } on AuthException {
       rethrow;
     } on AppException {
-      // 400/403/404/409/422: el servidor rechazó el registro; si venía de la
-      // cola ya no tiene caso reenviarlo.
-      await _quitar(idempotencyKey);
+      // 400/403/404/409/422: el servidor lo rechazó; no tiene caso reenviarlo.
+      await _quitar(pendiente.idempotencyKey);
       rethrow;
     }
-
-    await _quitar(idempotencyKey);
-    return RegistroUsoResultado.registrado(uso);
   }
 
-  Future<void> _encolar(UsoPendiente pendiente) async {
+  Future<UsoPendiente> _resolver(
+    UsoPendiente nuevo, {
+    Set<String> excepto = const {},
+  }) async {
+    final guardados = await _cola.listar(alumnoId: nuevo.alumnoId);
+    for (final item in guardados) {
+      if (item.qrToken == nuevo.qrToken &&
+          !excepto.contains(item.idempotencyKey)) {
+        return item;
+      }
+    }
+    return nuevo;
+  }
+
+  Future<void> _asegurarGuardado(UsoPendiente pendiente) async {
+    final guardados = await _cola.listar(alumnoId: pendiente.alumnoId);
+    if (guardados.any(
+      (item) => item.idempotencyKey == pendiente.idempotencyKey,
+    )) {
+      return;
+    }
+
     try {
       await _cola.guardar(pendiente);
     } on PersistenciaException {
-      // Un reintento puede encontrarlo ya guardado por el primer intento.
-      final guardados = await _cola.listar(alumnoId: pendiente.alumnoId);
-      if (guardados.any(
-        (item) => item.idempotencyKey == pendiente.idempotencyKey,
-      )) {
-        return;
-      }
       throw const PersistenciaException(
-        'No hay conexión y no se pudo guardar tu registro en este '
-        'dispositivo. Inténtalo de nuevo.',
+        'No se pudo guardar tu registro en este dispositivo, así que no se '
+        'envió. Inténtalo de nuevo.',
       );
     }
+  }
+
+  Sesion _sesionDe(int alumnoId) {
+    final sesion = _sesionActual();
+    if (sesion == null || sesion.usuarioId != alumnoId) throw _sesionExpirada;
+    return sesion;
   }
 
   Future<void> _quitar(String idempotencyKey) async {
@@ -97,4 +145,8 @@ class RegistrarUsoUseCase {
       // duplicarlo.
     }
   }
+
+  static const _sesionExpirada = AuthException(
+    'Tu sesión expiró. Inicia sesión de nuevo.',
+  );
 }

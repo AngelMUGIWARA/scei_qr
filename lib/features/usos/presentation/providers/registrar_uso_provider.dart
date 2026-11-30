@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/errors/app_exception.dart';
-import '../../../../core/utils/idempotency_key.dart';
 import '../../../../dominio/equipo.dart';
 import '../../../../dominio/uso.dart';
 import '../../domain/usecases/registrar_uso_usecase.dart';
+import '../../domain/uso_pendiente.dart';
 
 enum RegistroUsoStatus {
   confirmando,
@@ -34,8 +34,8 @@ class RegistrarUsoProvider extends ChangeNotifier {
   /// Alumno que abrió la confirmación; los reintentos no pueden ser de otro.
   final int? _alumnoId;
 
-  /// Una sola clave para la confirmación y todos sus reintentos.
-  final String _idempotencyKey = generarIdempotencyKey();
+  /// El mismo registro (y su clave) para la confirmación y sus reintentos.
+  UsoPendiente? _pendiente;
 
   RegistroUsoStatus _status = RegistroUsoStatus.confirmando;
   Uso? _uso;
@@ -60,12 +60,12 @@ class RegistrarUsoProvider extends ChangeNotifier {
     _notificar();
 
     try {
-      final resultado = await registrarUsoUseCase(
+      final pendiente = _pendiente ??= await registrarUsoUseCase.preparar(
         qrToken: qrToken,
         equipo: equipo,
-        idempotencyKey: _idempotencyKey,
         alumnoId: _alumnoId,
       );
+      final resultado = await registrarUsoUseCase(pendiente);
 
       if (resultado.esPendiente) {
         _uso = null;

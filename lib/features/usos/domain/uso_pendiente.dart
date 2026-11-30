@@ -1,7 +1,7 @@
 import '../../../../dominio/equipo.dart';
 
-/// Registro de uso que quedó pendiente de enviar al backend por falta de
-/// conectividad (HU-AL-03: registro sin conexión y reintentos).
+/// Registro de uso que el backend todavía no confirma ni rechaza (HU-AL-03:
+/// registro sin conexión y reintentos).
 class UsoPendiente {
   const UsoPendiente({
     required this.idempotencyKey,
@@ -50,9 +50,13 @@ class UsoPendiente {
   /// Número de intentos fallidos de sincronización.
   final int intentos;
 
-  UsoPendiente copyWith({DateTime? creadoEn, int? intentos}) {
+  UsoPendiente copyWith({
+    String? idempotencyKey,
+    DateTime? creadoEn,
+    int? intentos,
+  }) {
     return UsoPendiente(
-      idempotencyKey: idempotencyKey,
+      idempotencyKey: idempotencyKey ?? this.idempotencyKey,
       alumnoId: alumnoId,
       qrToken: qrToken,
       equipoId: equipoId,

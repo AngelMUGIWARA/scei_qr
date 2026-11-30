@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -10,9 +11,13 @@ import 'package:scei_qr/features/equipos/domain/usecases/validar_qr_usecase.dart
 import 'package:scei_qr/features/escaneo/domain/permiso_camara.dart';
 import 'package:scei_qr/features/escaneo/presentation/screens/escanear_qr_screen.dart';
 import 'package:scei_qr/features/usos/data/datasources/http_usos_data_source.dart';
+import 'package:scei_qr/features/usos/data/datasources/local/cola_usos_local_data_source.dart';
+import 'package:scei_qr/features/usos/data/repositories/cola_usos_pendientes_repository_impl.dart';
 import 'package:scei_qr/features/usos/data/repositories/usos_repository_impl.dart';
 import 'package:scei_qr/features/usos/domain/usecases/registrar_uso_usecase.dart';
 import 'package:scei_qr/features/usos/domain/usecases/sincronizar_usos_pendientes_usecase.dart';
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes_usos.dart';
 
@@ -186,6 +191,61 @@ void main() {
       expect(claves.toSet(), hasLength(1));
     });
 
+    test('si la app se cierra tras el commit, reabrir usa la misma clave', () async {
+      SharedPreferences.setMockInitialValues({});
+      ColaUsosPendientesRepositoryImpl abrirCola() =>
+          ColaUsosPendientesRepositoryImpl(
+            SharedPreferencesColaUsosLocalDataSource(),
+          );
+      // Servidor idempotente: recuerda las claves que ya registró.
+      final registrados = <String>{};
+      final claves = <String>[];
+      final respuestaPerdida = Completer<http.Response>();
+      var responde = false;
+      RegistrarUsoUseCase abrirApp() => RegistrarUsoUseCase(
+        UsosRepositoryImpl(
+          _http(
+            MockClient((request) async {
+              final clave =
+                  (jsonDecode(request.body) as Map)['idempotencyKey'] as String;
+              claves.add(clave);
+              registrados.add(clave);
+              if (!responde) return respuestaPerdida.future;
+              return http.Response(jsonEncode(_cuerpoUso()), 200);
+            }),
+          ),
+        ),
+        abrirCola(),
+        sesionAlumno,
+      );
+
+      final primera = abrirApp();
+      final pendiente = await primera.preparar(
+        qrToken: 'token-valido',
+        equipo: _equipo,
+        alumnoId: 9,
+      );
+      primera(pendiente).ignore();
+      await pumpEventQueue();
+      expect(claves, hasLength(1), reason: 'el servidor ya la procesó');
+
+      responde = true;
+      final segunda = abrirApp();
+      final resultado = await segunda(
+        await segunda.preparar(
+          qrToken: 'token-valido',
+          equipo: _equipo,
+          alumnoId: 9,
+        ),
+      );
+
+      expect(resultado.esPendiente, isFalse);
+      expect(claves, hasLength(2));
+      expect(registrados, hasLength(1));
+      expect(await abrirCola().contar(), 0);
+      respuestaPerdida.complete(http.Response('{}', 500));
+    });
+
     testWidgets('la sincronización reenvía el pendiente con su clave original', (
       tester,
     ) async {
@@ -201,10 +261,11 @@ void main() {
       );
 
       await offline(
-        qrToken: 'token-valido',
-        equipo: _equipo,
-        alumnoId: 9,
-        idempotencyKey: 'clave-original',
+        await offline.preparar(
+          qrToken: 'token-valido',
+          equipo: _equipo,
+          alumnoId: 9,
+        ),
       );
 
       expect(cola.items, hasLength(1));
