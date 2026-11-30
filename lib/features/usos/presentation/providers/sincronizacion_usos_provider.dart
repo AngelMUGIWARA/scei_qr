@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../../core/errors/app_exception.dart';
 import '../../domain/repositories/cola_usos_pendientes_repository.dart';
@@ -10,19 +10,40 @@ import '../../domain/usecases/sincronizar_usos_pendientes_usecase.dart';
 import '../../domain/uso_pendiente.dart';
 
 /// Mantiene sincronizados los usos pendientes del alumno: al iniciar (o
-/// restaurar) su sesión, al recuperar conexión y a petición (HU-AL-03).
+/// restaurar) su sesión, al recuperar conexión, al volver a la app y a petición
+/// (HU-AL-03).
+///
+/// El tipo de red no dice si hay internet: puede volver sin que cambie. Por eso,
+/// mientras queden pendientes sin enviar y la app esté a la vista, también se
+/// reintenta con una espera creciente ([esperas]).
 class SincronizacionUsosProvider extends ChangeNotifier {
   SincronizacionUsosProvider({
     required this.sincronizarUseCase,
     required this.cola,
     this._cambiosConectividad,
+    this._crearTimer = Timer.new,
   });
+
+  /// Espera antes de cada reintento automático; la última se repite.
+  static const List<Duration> esperas = [
+    Duration(seconds: 15),
+    Duration(seconds: 30),
+    Duration(minutes: 1),
+    Duration(minutes: 2),
+    Duration(minutes: 5),
+  ];
 
   final SincronizarUsosPendientesUseCase sincronizarUseCase;
   final ColaUsosPendientesRepository cola;
   final Stream<List<ConnectivityResult>>? _cambiosConectividad;
 
+  final Timer Function(Duration, void Function()) _crearTimer;
+
   StreamSubscription<List<ConnectivityResult>>? _suscripcion;
+  AppLifecycleListener? _cicloDeVida;
+  Timer? _reintento;
+  int _reintentos = 0;
+  bool _enPrimerPlano = true;
   int? _alumnoId;
   List<UsoPendiente> _pendientes = const [];
   List<UsoDescartado> _descartados = const [];
@@ -55,7 +76,15 @@ class SincronizacionUsosProvider extends ChangeNotifier {
           );
     } catch (_) {
       // Sin plugin de conectividad (tests/escritorio): quedan el inicio de
-      // sesión y el reintento manual.
+      // sesión y los reintentos.
+    }
+    try {
+      _cicloDeVida = AppLifecycleListener(
+        onResume: _alReanudar,
+        onHide: _alOcultar,
+      );
+    } catch (_) {
+      // Sin binding de widgets (tests de unidad).
     }
   }
 
@@ -64,6 +93,7 @@ class SincronizacionUsosProvider extends ChangeNotifier {
     if (_disposed || alumnoId == _alumnoId) return;
 
     _alumnoId = alumnoId;
+    _cancelarReintento();
     _pendientes = const [];
     _descartados = const [];
     _notificar();
@@ -78,6 +108,40 @@ class SincronizacionUsosProvider extends ChangeNotifier {
       (resultado) => resultado != ConnectivityResult.none,
     );
     if (hayConexion) unawaited(sincronizar());
+  }
+
+  void _alReanudar() {
+    _enPrimerPlano = true;
+    unawaited(sincronizar());
+  }
+
+  void _alOcultar() {
+    _enPrimerPlano = false;
+    _cancelarReintento();
+  }
+
+  void _cancelarReintento() {
+    _reintento?.cancel();
+    _reintento = null;
+  }
+
+  void _programarReintento() {
+    if (_disposed ||
+        _sincronizando ||
+        !_enPrimerPlano ||
+        _alumnoId == null ||
+        _pendientes.isEmpty) {
+      return;
+    }
+    _cancelarReintento();
+    final indice = _reintentos < esperas.length
+        ? _reintentos
+        : esperas.length - 1;
+    _reintentos++;
+    _reintento = _crearTimer(esperas[indice], () {
+      _reintento = null;
+      unawaited(_sincronizar());
+    });
   }
 
   Future<void> actualizarPendientes() async {
@@ -115,7 +179,14 @@ class SincronizacionUsosProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> sincronizar() async {
+  /// Intenta enviar ya los pendientes; los reintentos automáticos vuelven a
+  /// empezar desde la espera más corta.
+  Future<void> sincronizar() {
+    _reintentos = 0;
+    return _sincronizar();
+  }
+
+  Future<void> _sincronizar() async {
     if (_disposed || _alumnoId == null) return;
     if (_sincronizando) {
       // Llegó otra señal (red, sesión o un registro nuevo) a mitad del envío:
@@ -124,22 +195,27 @@ class SincronizacionUsosProvider extends ChangeNotifier {
       return;
     }
 
+    _cancelarReintento();
     _sincronizando = true;
     _notificar();
+    var reintentar = false;
 
     do {
       _repetir = false;
       if (_alumnoId == null) break;
       try {
         final resultado = await sincronizarUseCase();
+        reintentar = resultado.convieneReintentar;
         if (!_disposed) _resultados.add(resultado);
       } catch (_) {
-        // La cola sigue guardada; se reintenta con la siguiente señal.
+        // La cola sigue guardada; se reintenta más tarde.
+        reintentar = true;
       }
     } while (_repetir && !_disposed);
 
     _sincronizando = false;
     await _recargar();
+    if (reintentar) _programarReintento();
     _notificar();
   }
 
@@ -165,6 +241,8 @@ class SincronizacionUsosProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _cancelarReintento();
+    _cicloDeVida?.dispose();
     _suscripcion?.cancel();
     _resultados.close();
     super.dispose();

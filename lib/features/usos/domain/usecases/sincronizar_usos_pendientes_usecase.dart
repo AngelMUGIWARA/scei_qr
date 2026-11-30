@@ -30,6 +30,7 @@ class SincronizarUsosPendientesUseCase {
     final confirmados = <UsoConfirmado>[];
     var fallidos = 0;
     var interrumpido = false;
+    var sinConexion = false;
 
     for (final pendiente in pendientes) {
       // La sesión pudo cambiar mientras se enviaba el anterior. El token sale
@@ -51,6 +52,7 @@ class SincronizarUsosPendientesUseCase {
       } on NetworkException {
         // Sin conexión: se conserva la cola y se reintenta al reconectar.
         interrumpido = true;
+        sinConexion = true;
         break;
       } on AuthException {
         // Sin sesión válida no se puede sincronizar; se reintenta más tarde.
@@ -81,6 +83,7 @@ class SincronizarUsosPendientesUseCase {
       fallidos: fallidos,
       descartados: descartados,
       interrumpido: interrumpido,
+      sinConexion: sinConexion,
     );
   }
 

@@ -24,6 +24,7 @@ class ResultadoSincronizacion {
     this.fallidos = 0,
     this.descartados = const [],
     this.interrumpido = false,
+    this.sinConexion = false,
   });
 
   /// Pendientes confirmados por el servidor.
@@ -40,4 +41,10 @@ class ResultadoSincronizacion {
 
   /// `true` si se detuvo por falta de conexión o de sesión válida.
   final bool interrumpido;
+
+  /// `true` si se detuvo porque no se pudo llegar al servidor.
+  final bool sinConexion;
+
+  /// Vale la pena volver a intentarlo solo con dejar pasar el tiempo.
+  bool get convieneReintentar => sinConexion || fallidos > 0;
 }
