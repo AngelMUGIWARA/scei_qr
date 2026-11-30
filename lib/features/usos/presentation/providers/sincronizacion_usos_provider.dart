@@ -88,6 +88,19 @@ class SincronizacionUsosProvider extends ChangeNotifier {
     _notificar();
   }
 
+  /// La cola cambió fuera de la sincronización. Si quedó algo [encolado], se
+  /// envía sin esperar otra señal; si ya hay un envío en curso, se repite al
+  /// terminar, porque su lista es anterior.
+  Future<void> colaCambiada({required bool encolado}) async {
+    if (encolado) {
+      final envio = sincronizar();
+      await _recargar();
+      await envio;
+    } else {
+      await _recargar();
+    }
+  }
+
   Future<void> _recargar() async {
     try {
       await actualizarPendientes();
@@ -97,9 +110,10 @@ class SincronizacionUsosProvider extends ChangeNotifier {
   }
 
   Future<void> sincronizar() async {
-    if (_alumnoId == null) return;
+    if (_disposed || _alumnoId == null) return;
     if (_sincronizando) {
-      // Llegó otra señal (red o sesión) a mitad del envío: se repite al final.
+      // Llegó otra señal (red, sesión o un registro nuevo) a mitad del envío:
+      // se repite al final.
       _repetir = true;
       return;
     }
@@ -107,19 +121,19 @@ class SincronizacionUsosProvider extends ChangeNotifier {
     _sincronizando = true;
     _notificar();
 
-    try {
-      do {
-        _repetir = false;
-        if (_alumnoId == null) break;
+    do {
+      _repetir = false;
+      if (_alumnoId == null) break;
+      try {
         await sincronizarUseCase();
-      } while (_repetir && !_disposed);
-    } catch (_) {
-      // La cola sigue guardada; se reintenta con la siguiente señal.
-    } finally {
-      _sincronizando = false;
-      await _recargar();
-      _notificar();
-    }
+      } catch (_) {
+        // La cola sigue guardada; se reintenta con la siguiente señal.
+      }
+    } while (_repetir && !_disposed);
+
+    _sincronizando = false;
+    await _recargar();
+    _notificar();
   }
 
   /// El alumno ya vio los avisos mostrados. Si no se pueden borrar del

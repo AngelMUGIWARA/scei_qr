@@ -127,6 +127,99 @@ void main() {
       expect(provider.pendientes, isEmpty);
     });
 
+    test('encolar sin envío en curso lo sincroniza sin otra señal', () async {
+      await entrar(9);
+      await cola.guardar(_pendiente('nuevo'));
+
+      await provider.colaCambiada(encolado: true);
+
+      expect(repo.claves, ['a', 'nuevo']);
+      expect(provider.pendientes, isEmpty);
+    });
+
+    test('encolar tras la lista del envío en curso lo repite', () async {
+      repo.espera = Completer<void>();
+      final sesion = entrar(9);
+      await pumpEventQueue();
+      expect(repo.claves, ['a'], reason: 'la lista ya se tomó');
+
+      await cola.guardar(_pendiente('nuevo'));
+      await provider.colaCambiada(encolado: true);
+      expect(
+        provider.pendientes.map((p) => p.idempotencyKey),
+        contains('nuevo'),
+        reason: 'se ve sin esperar al envío',
+      );
+
+      repo.espera!.complete();
+      await sesion;
+
+      expect(repo.claves, ['a', 'nuevo']);
+      expect(provider.pendientes, isEmpty);
+    });
+
+    test('varios registros en cada pasada se envían todos', () async {
+      repo.espera = Completer<void>();
+      final sesion = entrar(9);
+      await pumpEventQueue();
+      for (final clave in ['n1', 'n2']) {
+        await cola.guardar(_pendiente(clave));
+        await provider.colaCambiada(encolado: true);
+      }
+      final primera = repo.espera!;
+      repo.espera = Completer<void>();
+      primera.complete();
+      await pumpEventQueue();
+      expect(repo.claves, ['a', 'n1']);
+
+      await cola.guardar(_pendiente('n3'));
+      await provider.colaCambiada(encolado: true);
+      repo.espera!.complete();
+      await sesion;
+
+      expect(repo.claves, ['a', 'n1', 'n2', 'n3']);
+    });
+
+    test('si la pasada falla de forma inesperada, se repite igual', () async {
+      await entrar(9);
+      await cola.guardar(_pendiente('b'));
+      cola
+        ..fallaLectura = true
+        ..alLeer = () {
+          cola.alLeer = null;
+          cola.fallaLectura = false;
+          unawaited(provider.colaCambiada(encolado: true));
+        };
+
+      await provider.sincronizar();
+      await pumpEventQueue();
+
+      expect(repo.claves, ['a', 'b']);
+    });
+
+    test('sin conexión, encolar intenta una vez y no entra en bucle', () async {
+      repo.error = const NetworkException();
+      await entrar(9);
+      await cola.guardar(_pendiente('nuevo'));
+
+      await provider.colaCambiada(encolado: true);
+      await pumpEventQueue();
+
+      expect(repo.claves, ['a', 'a']);
+      expect(provider.sincronizando, isFalse);
+      expect(provider.pendientes, hasLength(2));
+    });
+
+    test('un cambio sin encolar solo refresca la lista', () async {
+      await entrar(9);
+      await cola.guardar(_pendiente('otro'));
+
+      await provider.colaCambiada(encolado: false);
+
+      expect(repo.claves, ['a']);
+      expect(provider.pendientes, hasLength(1));
+    });
+
     test('al cambiar de alumno no quedan avisos del anterior', () async {
       repo.error = const ConflictException('El equipo ya está en uso.');
       await entrar(9);

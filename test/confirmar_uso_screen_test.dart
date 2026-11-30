@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:scei_qr/core/errors/app_exception.dart';
 import 'package:scei_qr/dominio/equipo.dart';
 import 'package:scei_qr/dominio/uso.dart';
 import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
 import 'package:scei_qr/features/usos/domain/usecases/registrar_uso_usecase.dart';
+import 'package:scei_qr/features/usos/domain/usecases/sincronizar_usos_pendientes_usecase.dart';
+import 'package:scei_qr/features/usos/presentation/providers/sincronizacion_usos_provider.dart';
 import 'package:scei_qr/features/usos/presentation/screens/confirmar_uso_screen.dart';
 
 import 'fakes_usos.dart';
@@ -14,6 +17,7 @@ class _FakeUsosRepository implements UsosRepository {
 
   Uso? uso;
   Object? error;
+  void Function()? alEnviar;
   final List<String> tokens = [];
 
   @override
@@ -22,6 +26,7 @@ class _FakeUsosRepository implements UsosRepository {
     required String accessToken,
     String? idempotencyKey,
   }) async {
+    alEnviar?.call();
     tokens.add(qrToken);
     if (error != null) throw error!;
     return uso!;
@@ -131,6 +136,52 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('confirmar_uso_registrado')), findsOneWidget);
+      expect(cola.items, isEmpty);
+    });
+
+    testWidgets('al quedar pendiente pide sincronizar sin otra señal', (
+      tester,
+    ) async {
+      final repo = _FakeUsosRepository(
+        uso: usoRegistrado,
+        error: const NetworkException(),
+      );
+      final cola = FakeColaUsosPendientes();
+      final sincronizacion = SincronizacionUsosProvider(
+        sincronizarUseCase: SincronizarUsosPendientesUseCase(
+          repo,
+          cola,
+          sesionAlumno,
+        ),
+        cola: cola,
+      );
+      addTearDown(sincronizacion.dispose);
+      await sincronizacion.cambiarAlumno(9);
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: sincronizacion,
+          child: MaterialApp(
+            home: ConfirmarUsoScreen(
+              equipo: equipo,
+              qrToken: 'qr-token',
+              registrarUsoUseCase: RegistrarUsoUseCase(
+                repo,
+                cola,
+                sesionAlumno,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // La red vuelve justo después del primer intento.
+      repo.alEnviar = () {
+        if (repo.tokens.isNotEmpty) repo.error = null;
+      };
+      await tester.tap(find.byKey(const Key('confirmar_uso_confirmar')));
+      await tester.pumpAndSettle();
+
+      expect(repo.tokens, hasLength(2));
       expect(cola.items, isEmpty);
     });
 

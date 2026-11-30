@@ -28,8 +28,9 @@ class RegistrarUsoProvider extends ChangeNotifier {
   final Equipo equipo;
   final String qrToken;
 
-  /// Avisa que la cola de pendientes pudo cambiar tras un intento.
-  final void Function()? alCambiarCola;
+  /// Avisa que la cola de pendientes pudo cambiar tras un intento; `encolado`
+  /// indica que este registro quedó en ella y hay que sincronizarlo.
+  final void Function({required bool encolado})? alCambiarCola;
 
   /// Alumno que abrió la confirmación; los reintentos no pueden ser de otro.
   final int? _alumnoId;
@@ -58,6 +59,7 @@ class RegistrarUsoProvider extends ChangeNotifier {
     _error = null;
     _reintentable = false;
     _notificar();
+    var encolado = false;
 
     try {
       final pendiente = _pendiente ??= await registrarUsoUseCase.preparar(
@@ -69,6 +71,7 @@ class RegistrarUsoProvider extends ChangeNotifier {
 
       if (resultado.esPendiente) {
         _uso = null;
+        encolado = true;
         _status = RegistroUsoStatus.pendiente;
       } else {
         _uso = resultado.uso;
@@ -79,6 +82,7 @@ class RegistrarUsoProvider extends ChangeNotifier {
       _reintentable = true;
       _status = RegistroUsoStatus.error;
     } on ServerException catch (error) {
+      encolado = true;
       _error = error.message;
       _reintentable = true;
       _status = RegistroUsoStatus.error;
@@ -87,6 +91,7 @@ class RegistrarUsoProvider extends ChangeNotifier {
       _reintentable = true;
       _status = RegistroUsoStatus.error;
     } on AuthException catch (error) {
+      encolado = true;
       _error = error.message;
       _status = RegistroUsoStatus.error;
     } on AppException catch (error) {
@@ -99,12 +104,13 @@ class RegistrarUsoProvider extends ChangeNotifier {
         await registrarUsoUseCase.avisoMostrado(pendiente);
       }
     } catch (_) {
+      encolado = true;
       _error = 'No se pudo registrar el uso. Inténtalo de nuevo.';
       _reintentable = true;
       _status = RegistroUsoStatus.error;
     } finally {
       _enviando = false;
-      alCambiarCola?.call();
+      alCambiarCola?.call(encolado: encolado);
       _notificar();
     }
   }

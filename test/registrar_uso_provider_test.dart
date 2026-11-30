@@ -172,6 +172,34 @@ void main() {
       expect(cola.items, isEmpty);
     });
 
+    for (final (nombre, error, encolado) in <(String, Object?, bool)>[
+      ('registrado', null, false),
+      ('sin conexión', const NetworkException(), true),
+      ('error de servidor', const ServerException(), true),
+      ('sesión expirada', const AuthException(), true),
+      ('rechazado', const ConflictException('En uso.'), false),
+    ]) {
+      test('$nombre: avisa a la cola con encolado=$encolado', () async {
+        final repo = _FakeUsosRepository(uso: usoRegistrado, error: error);
+        final avisos = <bool>[];
+        final provider = RegistrarUsoProvider(
+          registrarUsoUseCase: RegistrarUsoUseCase(
+            repo,
+            FakeColaUsosPendientes(),
+            sesionAlumno,
+          ),
+          equipo: equipo,
+          qrToken: 'qr-token',
+          alCambiarCola: ({required encolado}) => avisos.add(encolado),
+        );
+        addTearDown(provider.dispose);
+
+        await provider.confirmar();
+
+        expect(avisos, [encolado]);
+      });
+    }
+
     test('rechazo visto en pantalla no deja aviso duplicado', () async {
       final repo = _FakeUsosRepository(
         error: const ConflictException('El equipo ya está en uso.'),

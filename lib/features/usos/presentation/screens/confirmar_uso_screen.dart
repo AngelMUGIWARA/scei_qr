@@ -39,7 +39,7 @@ class ConfirmarUsoScreen extends StatelessWidget {
           qrToken: qrToken,
           alCambiarCola: context
               .read<SincronizacionUsosProvider?>()
-              ?.actualizarPendientes,
+              ?.colaCambiada,
         );
       },
       child: const _ConfirmarUsoBody(),

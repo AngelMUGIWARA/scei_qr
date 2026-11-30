@@ -26,6 +26,10 @@ class FakeColaUsosPendientes implements ColaUsosPendientesRepository {
   /// Simula que el dispositivo no puede escribir.
   bool fallaEscritura = false;
 
+  /// Simula un error inesperado al leer.
+  bool fallaLectura = false;
+  void Function()? alLeer;
+
   List<UsoPendiente> get items => List.unmodifiable(_items);
 
   @override
@@ -52,9 +56,14 @@ class FakeColaUsosPendientes implements ColaUsosPendientesRepository {
   }
 
   @override
-  Future<List<UsoPendiente>> listar({int? alumnoId}) async => _items
-      .where((item) => alumnoId == null || item.alumnoId == alumnoId)
-      .toList();
+  Future<List<UsoPendiente>> listar({int? alumnoId}) async {
+    final falla = fallaLectura;
+    alLeer?.call();
+    if (falla) throw StateError('lectura');
+    return _items
+        .where((item) => alumnoId == null || item.alumnoId == alumnoId)
+        .toList();
+  }
 
   @override
   Future<void> rechazar(UsoPendiente pendiente, String motivo) async {
