@@ -278,12 +278,21 @@ void main() {
     testWidgets('respeta el orden del más reciente al más antiguo', (
       tester,
     ) async {
-      await _pantalla(tester, _Api({'jwt-9': _usos(2)}));
-
-      expect(
-        tester.getTopLeft(find.text('PC-2')).dy,
-        lessThan(tester.getTopLeft(find.text('PC-1')).dy),
+      // Ids al revés que las fechas: ordenar por id no debe pasar.
+      await _pantalla(
+        tester,
+        _Api({
+          'jwt-9': [
+            _uso(1, inicio: _inicio.add(const Duration(hours: 2))),
+            _uso(3, inicio: _inicio.add(const Duration(hours: 1))),
+            _uso(2, inicio: _inicio),
+          ],
+        }),
       );
+
+      double posicion(String equipo) => tester.getTopLeft(find.text(equipo)).dy;
+      expect(posicion('PC-1'), lessThan(posicion('PC-3')));
+      expect(posicion('PC-3'), lessThan(posicion('PC-2')));
     });
 
     testWidgets('sin registros muestra el aviso y permite actualizar', (
