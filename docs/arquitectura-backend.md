@@ -151,7 +151,8 @@ Base: `/api/v1`. Todas las rutas protegidas envían `Authorization: Bearer <jwt>
 | GET | `/incidencias/:id/foto` | alumno que reportó, SOPORTE, ADMIN | HU-AL-08 (imagen privada; jpg, png o webp de hasta 5 MB) |
 | GET | `/incidencias/:id` | alumno que reportó, SOPORTE, ADMIN | HU-AL-07 (detalle con `historial` de estados) |
 | GET | `/incidencias/mis-reportes` | ALUMNO | HU-AL-07 |
-| GET | `/incidencias?estado=` | SOPORTE, ADMIN | HU-ST-02, HU-AD-09 |
+| GET | `/incidencias?estado=&laboratorio=&desde=&hasta=` | SOPORTE, ADMIN | HU-ST-02, HU-AD-09 (`desde` incluido, `hasta` no) |
+| GET | `/incidencias/laboratorios` | SOPORTE, ADMIN | HU-ST-02 |
 | PATCH | `/incidencias/:id/tomar` | SOPORTE | HU-ST-04 (PENDIENTE → EN_ATENCION) |
 | PATCH | `/incidencias/:id/estado` | SOPORTE | HU-ST-05 |
 | PATCH | `/incidencias/:id/solucion` | SOPORTE | HU-ST-06 (→ RESUELTA + texto solución) |

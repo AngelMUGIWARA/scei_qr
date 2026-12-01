@@ -41,6 +41,8 @@ class IncidenciaModel {
     this.tieneFoto = false,
     this.solucion,
     this.historial = const [],
+    this.laboratorio,
+    this.alumnoNombre,
   });
 
   final int id;
@@ -56,6 +58,8 @@ class IncidenciaModel {
   final bool tieneFoto;
   final String? solucion;
   final List<CambioEstado> historial;
+  final String? laboratorio;
+  final String? alumnoNombre;
 
   factory IncidenciaModel.fromJson(Map<String, dynamic> json) {
     final rawId = json['id'];
@@ -69,6 +73,7 @@ class IncidenciaModel {
     final rawFecha = json['creadaEn'];
     final rawSolucion = json['solucion'];
     final rawHistorial = json['historial'];
+    final rawAlumno = json['reportadaPor'];
 
     if (rawId is! num ||
         rawFolio is! String ||
@@ -85,12 +90,14 @@ class IncidenciaModel {
     // Datos del equipo embebidos (opcionales).
     String? equipoIdentificador;
     String? equipoUbicacion;
+    String? laboratorio;
     final rawEquipo = json['equipo'];
     if (rawEquipo is Map<String, dynamic>) {
       final codigo = rawEquipo['codigo'];
       final ubicacion = rawEquipo['ubicacion'];
       equipoIdentificador = codigo is String ? codigo : null;
       equipoUbicacion = ubicacion is String ? ubicacion : null;
+      laboratorio = _texto(rawEquipo['laboratorio']);
     }
 
     return IncidenciaModel(
@@ -111,6 +118,10 @@ class IncidenciaModel {
       historial: rawHistorial is List
           ? [for (final cambio in rawHistorial) _cambio(cambio)]
           : const [],
+      laboratorio: laboratorio,
+      alumnoNombre: rawAlumno is Map<String, dynamic>
+          ? _texto(rawAlumno['fullName'])
+          : null,
     );
   }
 
@@ -128,7 +139,12 @@ class IncidenciaModel {
     tieneFoto: tieneFoto,
     solucion: solucion,
     historial: historial,
+    laboratorio: laboratorio,
+    alumnoNombre: alumnoNombre,
   );
+
+  static String? _texto(Object? valor) =>
+      valor is String && valor.trim().isNotEmpty ? valor.trim() : null;
 
   static CambioEstado _cambio(Object? json) {
     if (json is! Map<String, dynamic>) {

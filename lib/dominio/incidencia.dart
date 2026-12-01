@@ -100,6 +100,8 @@ class Incidencia {
     this.tieneFoto = false,
     this.solucion,
     this.historial = const [],
+    this.laboratorio,
+    this.alumnoNombre,
   });
 
   final int id;
@@ -131,4 +133,10 @@ class Incidencia {
   /// HU-AL-07: cambios de estado, del más antiguo al más reciente. Solo viene
   /// en el detalle.
   final List<CambioEstado> historial;
+
+  /// HU-ST-02: laboratorio del equipo, si lo tiene.
+  final String? laboratorio;
+
+  /// HU-ST-03: nombre de quien reportó.
+  final String? alumnoNombre;
 }

@@ -34,12 +34,19 @@ class ConsultaProvider<T> extends ChangeNotifier {
   /// Error de la última consulta.
   String? get mensaje => _mensaje;
 
+  /// Consulta otra cosa: lo mostrado ya no corresponde y se retira.
+  @protected
+  Future<void> reiniciar() {
+    _datos = null;
+    return cargar();
+  }
+
   Future<void> cargar() async {
     // Si hay varias consultas a la vez, solo cuenta la más reciente.
     final consulta = ++_consulta;
     _mensaje = null;
     if (_datos == null) _status = ConsultaStatus.cargando;
-    _notificar();
+    notificar();
 
     String? error;
     try {
@@ -62,10 +69,11 @@ class ConsultaProvider<T> extends ChangeNotifier {
 
     _mensaje = error;
     _status = _datos == null ? ConsultaStatus.error : ConsultaStatus.listo;
-    _notificar();
+    notificar();
   }
 
-  void _notificar() {
+  @protected
+  void notificar() {
     if (!_disposed) notifyListeners();
   }
 

@@ -12,10 +12,12 @@ import 'package:scei_qr/features/auth/domain/usecases/restore_session_usecase.da
 import 'package:scei_qr/features/auth/presentation/providers/auth_provider.dart';
 import 'package:scei_qr/features/auth/presentation/screens/home_screen.dart';
 import 'package:scei_qr/features/auth/presentation/screens/login_screen.dart';
+import 'package:scei_qr/features/incidencias/domain/repositories/incidencias_repository.dart';
 import 'package:scei_qr/features/usos/domain/pagina_usos.dart';
 import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
 
 import 'fakes_auth.dart';
+import 'fakes_incidencias.dart';
 
 void main() {
   AuthProvider providerDe(AuthRepository repo) => AuthProvider(
@@ -30,6 +32,10 @@ void main() {
         providers: [
           // HU-AL-04: el home del alumno consulta su uso activo.
           Provider<UsosRepository>.value(value: _SinUsoActivoRepository()),
+          // HU-ST-01: el home de soporte muestra las incidencias.
+          Provider<IncidenciasRepository>.value(
+            value: FakeIncidenciasRepository(),
+          ),
           ChangeNotifierProvider<AuthProvider>.value(value: providerDe(repo)),
         ],
         child: MaterialApp(

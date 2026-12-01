@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:scei_qr/dominio/equipo.dart';
+import 'package:scei_qr/dominio/filtro_incidencias.dart';
 import 'package:scei_qr/dominio/foto_adjunta.dart';
 import 'package:scei_qr/dominio/incidencia.dart';
 import 'package:scei_qr/dominio/nueva_incidencia.dart';
@@ -74,6 +75,27 @@ class FakeIncidenciasRepository implements IncidenciasRepository {
     final fallo = errorConsulta;
     if (fallo != null) throw fallo;
     return reportes;
+  }
+
+  /// HU-ST-02: lo que devuelven el listado de soporte y sus laboratorios.
+  List<Incidencia> incidencias = [];
+  List<String> laboratorios = [];
+  Object? errorLaboratorios;
+  final List<FiltroIncidencias> filtros = [];
+
+  @override
+  Future<List<Incidencia>> listarIncidencias(FiltroIncidencias filtro) async {
+    filtros.add(filtro);
+    final fallo = errorConsulta;
+    if (fallo != null) throw fallo;
+    return incidencias;
+  }
+
+  @override
+  Future<List<String>> listarLaboratorios() async {
+    final fallo = errorLaboratorios;
+    if (fallo != null) throw fallo;
+    return laboratorios;
   }
 
   @override
