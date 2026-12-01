@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scei_qr/core/errors/app_exception.dart';
 import 'package:scei_qr/dominio/uso.dart';
+import 'package:scei_qr/features/usos/domain/pagina_usos.dart';
 import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
 import 'package:scei_qr/features/usos/domain/usecases/sincronizar_usos_pendientes_usecase.dart';
 import 'package:scei_qr/features/usos/domain/uso_pendiente.dart';
@@ -8,6 +9,13 @@ import 'package:scei_qr/features/usos/domain/uso_pendiente.dart';
 import 'fakes_usos.dart';
 
 class _FakeUsosRepository implements UsosRepository {
+  // HU-AL-05: no se usa en estas pruebas.
+  @override
+  Future<PaginaUsos> obtenerMisRegistros({
+    required int cantidad,
+    int? antesDeId,
+  }) async => throw UnimplementedError();
+
   // HU-AL-04: no se usa en estas pruebas.
   @override
   Future<Uso?> obtenerUsoActivo() async => null;

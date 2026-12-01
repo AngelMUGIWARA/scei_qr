@@ -12,6 +12,7 @@ import 'package:scei_qr/features/auth/domain/usecases/restore_session_usecase.da
 import 'package:scei_qr/features/auth/presentation/providers/auth_provider.dart';
 import 'package:scei_qr/features/auth/presentation/screens/home_screen.dart';
 import 'package:scei_qr/features/auth/presentation/screens/login_screen.dart';
+import 'package:scei_qr/features/usos/domain/pagina_usos.dart';
 import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
 
 import 'fakes_auth.dart';
@@ -233,6 +234,13 @@ void main() {
 
 /// HU-AL-04: el alumno no tiene uso activo en estas pruebas de login.
 class _SinUsoActivoRepository implements UsosRepository {
+  // HU-AL-05: no se usa en estas pruebas.
+  @override
+  Future<PaginaUsos> obtenerMisRegistros({
+    required int cantidad,
+    int? antesDeId,
+  }) async => throw UnimplementedError();
+
   @override
   Future<Uso> iniciarUso(
     String qrToken, {

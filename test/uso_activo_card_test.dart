@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:scei_qr/core/errors/app_exception.dart';
 import 'package:scei_qr/dominio/equipo.dart';
 import 'package:scei_qr/dominio/uso.dart';
+import 'package:scei_qr/features/usos/domain/pagina_usos.dart';
 import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
 import 'package:scei_qr/features/usos/domain/usecases/finalizar_uso_usecase.dart';
 import 'package:scei_qr/features/usos/domain/usecases/obtener_uso_activo_usecase.dart';
@@ -17,6 +18,13 @@ import 'package:scei_qr/features/usos/presentation/widgets/uso_activo_card.dart'
 import 'fakes_usos.dart';
 
 class _FakeUsosRepository implements UsosRepository {
+  // HU-AL-05: no se usa en estas pruebas.
+  @override
+  Future<PaginaUsos> obtenerMisRegistros({
+    required int cantidad,
+    int? antesDeId,
+  }) async => throw UnimplementedError();
+
   Uso? activo;
   Object? errorIniciar;
   Uso? alIniciar;

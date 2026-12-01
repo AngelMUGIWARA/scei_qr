@@ -19,16 +19,16 @@
 ---
 
 ### Criterios de Aceptación (Confirmation / Pruebas)
-- [ ] Se muestra una lista ordenada del registro más reciente al más antiguo.
-- [ ] Cada registro incluye equipo, laboratorio, fecha, hora de inicio y hora de fin.
-- [ ] Solo se muestran los registros del alumno que inició sesión.
-- [ ] Cuando no hay registros se muestra un mensaje informativo.
-- [ ] La lista carga de forma progresiva cuando hay muchos registros.
+- [x] Se muestra una lista ordenada del registro más reciente al más antiguo.
+- [x] Cada registro incluye equipo, laboratorio, fecha, hora de inicio y hora de fin.
+- [x] Solo se muestran los registros del alumno que inició sesión.
+- [x] Cuando no hay registros se muestra un mensaje informativo.
+- [x] La lista carga de forma progresiva cuando hay muchos registros.
 
 ---
 
 ### Tareas de Ingeniería (Engineering Tasks)
-- [ ] Endpoint de listado paginado de registros de uso por alumno.
-- [ ] Implementar la pantalla de historial con carga progresiva.
-- [ ] Manejar el estado vacío (sin registros).
-- [ ] Pruebas de integración de la consulta filtrada por usuario.
+- [x] Endpoint de listado paginado de registros de uso por alumno.
+- [x] Implementar la pantalla de historial con carga progresiva.
+- [x] Manejar el estado vacío (sin registros).
+- [x] Pruebas de integración de la consulta filtrada por usuario.
