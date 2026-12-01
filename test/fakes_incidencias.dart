@@ -61,6 +61,29 @@ class FakeIncidenciasRepository implements IncidenciasRepository {
   /// Claves de idempotencia recibidas, en orden.
   final List<String> claves = [];
 
+  /// HU-AL-07: lo que devuelven la lista y el detalle, o el error si existe.
+  List<Incidencia> reportes = [];
+  Incidencia? detalle;
+  Object? errorConsulta;
+  int consultasLista = 0;
+  final List<int> detallesPedidos = [];
+
+  @override
+  Future<List<Incidencia>> listarMisReportes() async {
+    consultasLista++;
+    final fallo = errorConsulta;
+    if (fallo != null) throw fallo;
+    return reportes;
+  }
+
+  @override
+  Future<Incidencia> obtenerDetalle(int incidenciaId) async {
+    detallesPedidos.add(incidenciaId);
+    final fallo = errorConsulta;
+    if (fallo != null) throw fallo;
+    return detalle!;
+  }
+
   /// HU-AL-08: foto que devuelve [obtenerFoto], o el error si existe.
   Uint8List foto = pngDePrueba;
   Object? errorFoto;

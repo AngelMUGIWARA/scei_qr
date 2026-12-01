@@ -15,6 +15,12 @@ abstract class IncidenciasRemoteDataSource {
     FotoAdjunta? foto,
   });
 
+  /// HU-AL-07: `GET /incidencias/mis-reportes`.
+  Future<List<IncidenciaModel>> listarMisReportes();
+
+  /// HU-AL-07: `GET /incidencias/{id}`.
+  Future<IncidenciaModel> obtenerDetalle(int incidenciaId);
+
   /// HU-AL-08: `GET /incidencias/{id}/foto`.
   Future<Uint8List> obtenerFoto(int incidenciaId);
 }

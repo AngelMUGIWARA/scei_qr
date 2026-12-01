@@ -6,6 +6,7 @@ import '../../../../../dominio/regla_acceso.dart';
 import '../../../../../dominio/sesion.dart';
 import '../../../../../presentacion/acceso/ruta_protegida.dart';
 import '../../../../escaneo/presentation/screens/escanear_qr_screen.dart';
+import '../../../../incidencias/presentation/screens/mis_reportes_screen.dart';
 import '../../../../usos/presentation/screens/mis_registros_screen.dart';
 import '../../../../usos/presentation/widgets/usos_pendientes_card.dart';
 import '../../../../usos/presentation/widgets/uso_activo_card.dart';
@@ -112,6 +113,17 @@ class AlumnoHome extends StatelessWidget {
                   ),
                 );
               },
+            ),
+          // HU-AL-07: seguimiento de los reportes enviados.
+          if (ReglaAcceso.validar(session.rol, Permiso.consultarMisReportes) ==
+              null)
+            ListTile(
+              key: const Key('alumno_mis_reportes'),
+              leading: const Icon(Icons.assignment_outlined),
+              title: const Text('Mis reportes'),
+              subtitle: const Text('Consulta el estado de tus incidencias'),
+              onTap: () =>
+                  Navigator.of(context).push(MisReportesScreen.ruta()),
             ),
         ],
       ),

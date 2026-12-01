@@ -66,6 +66,24 @@ enum EstadoIncidencia {
   );
 }
 
+/// HU-AL-07: cambio de estado de una incidencia.
+class CambioEstado {
+  const CambioEstado({
+    required this.nuevo,
+    required this.fecha,
+    this.anterior,
+    this.autor,
+  });
+
+  /// Nulo en la creación del reporte.
+  final EstadoIncidencia? anterior;
+  final EstadoIncidencia nuevo;
+  final DateTime fecha;
+
+  /// Nombre de quien hizo el cambio, si su cuenta aún existe.
+  final String? autor;
+}
+
 /// Entidad de dominio que representa una incidencia reportada.
 class Incidencia {
   const Incidencia({
@@ -80,6 +98,8 @@ class Incidencia {
     this.equipoIdentificador,
     this.equipoUbicacion,
     this.tieneFoto = false,
+    this.solucion,
+    this.historial = const [],
   });
 
   final int id;
@@ -104,4 +124,11 @@ class Incidencia {
 
   /// HU-AL-08: la imagen se pide aparte, con la sesión.
   final bool tieneFoto;
+
+  /// HU-AL-07: solución que registró soporte, si ya existe.
+  final String? solucion;
+
+  /// HU-AL-07: cambios de estado, del más antiguo al más reciente. Solo viene
+  /// en el detalle.
+  final List<CambioEstado> historial;
 }

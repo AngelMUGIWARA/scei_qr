@@ -39,6 +39,8 @@ class IncidenciaModel {
     this.equipoIdentificador,
     this.equipoUbicacion,
     this.tieneFoto = false,
+    this.solucion,
+    this.historial = const [],
   });
 
   final int id;
@@ -52,6 +54,8 @@ class IncidenciaModel {
   final String? equipoIdentificador;
   final String? equipoUbicacion;
   final bool tieneFoto;
+  final String? solucion;
+  final List<CambioEstado> historial;
 
   factory IncidenciaModel.fromJson(Map<String, dynamic> json) {
     final rawId = json['id'];
@@ -63,6 +67,8 @@ class IncidenciaModel {
     final rawDescripcion = json['descripcion'];
     final rawEstado = json['estado'];
     final rawFecha = json['creadaEn'];
+    final rawSolucion = json['solucion'];
+    final rawHistorial = json['historial'];
 
     if (rawId is! num ||
         rawFolio is! String ||
@@ -99,6 +105,12 @@ class IncidenciaModel {
       equipoIdentificador: equipoIdentificador,
       equipoUbicacion: equipoUbicacion,
       tieneFoto: rawFoto is String && rawFoto.isNotEmpty,
+      solucion: rawSolucion is String && rawSolucion.trim().isNotEmpty
+          ? rawSolucion.trim()
+          : null,
+      historial: rawHistorial is List
+          ? [for (final cambio in rawHistorial) _cambio(cambio)]
+          : const [],
     );
   }
 
@@ -114,5 +126,24 @@ class IncidenciaModel {
     equipoIdentificador: equipoIdentificador,
     equipoUbicacion: equipoUbicacion,
     tieneFoto: tieneFoto,
+    solucion: solucion,
+    historial: historial,
   );
+
+  static CambioEstado _cambio(Object? json) {
+    if (json is! Map<String, dynamic>) {
+      throw const FormatException('Cambio de estado inválido');
+    }
+    final anterior = json['estadoAnterior'];
+    final usuario = json['usuario'];
+    final autor = usuario is Map<String, dynamic> ? usuario['fullName'] : null;
+    return CambioEstado(
+      anterior: anterior == null
+          ? null
+          : EstadoIncidencia.desdeApi(anterior as String),
+      nuevo: EstadoIncidencia.desdeApi(json['estadoNuevo'] as String),
+      fecha: DateTime.parse(json['fecha'] as String),
+      autor: autor is String && autor.trim().isNotEmpty ? autor.trim() : null,
+    );
+  }
 }
