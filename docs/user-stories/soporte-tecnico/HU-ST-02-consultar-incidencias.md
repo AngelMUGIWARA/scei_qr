@@ -19,16 +19,16 @@
 ---
 
 ### Criterios de Aceptación (Confirmation / Pruebas)
-- [ ] Se muestra una lista con folio, equipo, laboratorio, tipo de problema, fecha y estado.
-- [ ] Las incidencias pendientes aparecen primero, ordenadas de la más antigua a la más reciente.
-- [ ] Se puede filtrar por estado, laboratorio y fecha.
-- [ ] La lista se puede actualizar manualmente para ver incidencias nuevas.
-- [ ] Cuando no hay incidencias se muestra un mensaje informativo.
+- [x] Se muestra una lista con folio, equipo, laboratorio, tipo de problema, fecha y estado.
+- [x] Las incidencias pendientes aparecen primero, ordenadas de la más antigua a la más reciente.
+- [x] Se puede filtrar por estado, laboratorio y fecha.
+- [x] La lista se puede actualizar manualmente para ver incidencias nuevas.
+- [x] Cuando no hay incidencias se muestra un mensaje informativo.
 
 ---
 
 ### Tareas de Ingeniería (Engineering Tasks)
-- [ ] Endpoint de listado de incidencias con filtros por estado, laboratorio y fecha.
-- [ ] Implementar el ordenamiento por antigüedad/estado en la UI.
-- [ ] Agregar refresco manual de la lista.
-- [ ] Manejar el estado vacío (sin incidencias).
+- [x] Endpoint de listado de incidencias con filtros por estado, laboratorio y fecha.
+- [x] Implementar el ordenamiento por antigüedad/estado en la UI.
+- [x] Agregar refresco manual de la lista.
+- [x] Manejar el estado vacío (sin incidencias).

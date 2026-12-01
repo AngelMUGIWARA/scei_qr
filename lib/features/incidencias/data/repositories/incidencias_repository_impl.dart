@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../../dominio/filtro_incidencias.dart';
 import '../../../../dominio/incidencia.dart';
 import '../../../../dominio/nueva_incidencia.dart';
 import '../../domain/repositories/incidencias_repository.dart';
@@ -26,6 +27,16 @@ class IncidenciasRepositoryImpl implements IncidenciasRepository {
   Future<List<Incidencia>> listarMisReportes() async => [
     for (final modelo in await _remote.listarMisReportes()) modelo.toEntity(),
   ];
+
+  @override
+  Future<List<Incidencia>> listarIncidencias(FiltroIncidencias filtro) async =>
+      [
+        for (final modelo in await _remote.listarIncidencias(filtro))
+          modelo.toEntity(),
+      ];
+
+  @override
+  Future<List<String>> listarLaboratorios() => _remote.listarLaboratorios();
 
   @override
   Future<Incidencia> obtenerDetalle(int incidenciaId) async =>

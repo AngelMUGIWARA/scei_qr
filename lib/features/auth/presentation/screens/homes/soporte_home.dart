@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../../dominio/permiso.dart';
 import '../../../../../dominio/sesion.dart';
+import '../../../../../presentacion/acceso/ruta_protegida.dart';
+import '../../../../incidencias/presentation/widgets/listado_soporte.dart';
 import '../../providers/auth_provider.dart';
-import '../../rol_ui.dart';
 import 'boton_cerrar_sesion.dart';
 
-/// Pantalla principal de **Soporte técnico** (placeholder de la Iteración 1).
+/// Pantalla principal de **Soporte técnico**: las incidencias reportadas
+/// (HU-ST-01, HU-ST-02).
 class SoporteHome extends StatelessWidget {
   const SoporteHome({super.key});
 
@@ -16,46 +19,24 @@ class SoporteHome extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Soporte técnico'),
-        actions: [
-          const BotonCerrarSesion(),
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Center(child: Text(session.nombreCompleto)),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.person),
-              title: Text(session.nombreCompleto),
-              subtitle: Text('${session.rol.etiqueta} · ${session.username}'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Incidencias reportadas'),
+            Text(
+              session.nombreCompleto,
+              style: Theme.of(context).textTheme.bodySmall,
+              overflow: TextOverflow.ellipsis,
             ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Próximamente (Iteración 3):',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          const ListTile(
-            leading: Icon(Icons.inbox),
-            title: Text('Incidencias reportadas'),
-            subtitle: Text('HU-ST-02'),
-          ),
-          const ListTile(
-            leading: Icon(Icons.play_circle),
-            title: Text('Tomar una incidencia'),
-            subtitle: Text('HU-ST-04'),
-          ),
-          const ListTile(
-            leading: Icon(Icons.check_circle),
-            title: Text('Registrar solución'),
-            subtitle: Text('HU-ST-06'),
-          ),
-        ],
+          ],
+        ),
+        actions: const [BotonCerrarSesion()],
+      ),
+      body: RutaProtegida(
+        sesion: session,
+        permiso: Permiso.consultarIncidencias,
+        // Otra cuenta nunca reutiliza las incidencias ni los filtros.
+        child: ListadoSoporte(key: ValueKey(session.usuarioId)),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../../dominio/filtro_incidencias.dart';
 import '../../../../dominio/foto_adjunta.dart';
 import '../models/incidencia_model.dart';
 import '../../../../dominio/incidencia.dart';
@@ -17,6 +18,12 @@ abstract class IncidenciasRemoteDataSource {
 
   /// HU-AL-07: `GET /incidencias/mis-reportes`.
   Future<List<IncidenciaModel>> listarMisReportes();
+
+  /// HU-ST-02: `GET /incidencias` con filtros.
+  Future<List<IncidenciaModel>> listarIncidencias(FiltroIncidencias filtro);
+
+  /// HU-ST-02: `GET /incidencias/laboratorios`.
+  Future<List<String>> listarLaboratorios();
 
   /// HU-AL-07: `GET /incidencias/{id}`.
   Future<IncidenciaModel> obtenerDetalle(int incidenciaId);

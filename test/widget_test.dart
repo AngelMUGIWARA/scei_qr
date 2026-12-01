@@ -13,6 +13,7 @@ import 'package:scei_qr/dominio/alumno.dart';
 import 'package:scei_qr/dominio/edicion_equipo.dart';
 import 'package:scei_qr/dominio/edicion_tecnico.dart';
 import 'package:scei_qr/dominio/equipo.dart';
+import 'package:scei_qr/dominio/filtro_incidencias.dart';
 import 'package:scei_qr/dominio/incidencia.dart';
 import 'package:scei_qr/dominio/nueva_incidencia.dart';
 import 'package:scei_qr/dominio/tecnico.dart';
@@ -150,6 +151,13 @@ class _FakeIncidenciasRepository implements IncidenciasRepository {
   @override
   Future<Incidencia> obtenerDetalle(int incidenciaId) async =>
       throw UnimplementedError();
+
+  @override
+  Future<List<Incidencia>> listarIncidencias(FiltroIncidencias filtro) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<String>> listarLaboratorios() async => throw UnimplementedError();
 }
 
 class _FakeAlumnosRepository implements AlumnosRepository {

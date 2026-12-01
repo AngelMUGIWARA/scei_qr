@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../../dominio/filtro_incidencias.dart';
 import '../../../../dominio/incidencia.dart';
 import '../../../../dominio/nueva_incidencia.dart';
 
@@ -12,7 +13,14 @@ abstract class IncidenciasRepository {
   /// antiguo.
   Future<List<Incidencia>> listarMisReportes();
 
-  /// HU-AL-07: un reporte con su historial de estados.
+  /// HU-ST-02: incidencias reportadas, en el orden en que conviene
+  /// atenderlas.
+  Future<List<Incidencia>> listarIncidencias(FiltroIncidencias filtro);
+
+  /// HU-ST-02: laboratorios por los que se puede filtrar.
+  Future<List<String>> listarLaboratorios();
+
+  /// HU-AL-07, HU-ST-03: un reporte con su historial de estados.
   Future<Incidencia> obtenerDetalle(int incidenciaId);
 
   /// HU-AL-08: la foto de un reporte que el usuario puede ver.

@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../../../../core/config/app_config.dart';
 import '../../../../core/errors/app_exception.dart';
+import '../../../../dominio/filtro_incidencias.dart';
 import '../../../../dominio/foto_adjunta.dart';
 import '../../../../dominio/incidencia.dart';
 import '../models/incidencia_model.dart';
@@ -20,6 +21,8 @@ typedef TokenProvider = Future<String?> Function();
 ///   `equipoId`, `tipo`, `descripcion`, `idempotencyKey` y el archivo opcional
 ///   `foto` (HU-AL-08).
 /// - `GET /incidencias/mis-reportes` — reportes del alumno (HU-AL-07).
+/// - `GET /incidencias` y `GET /incidencias/laboratorios` — listado de soporte
+///   y sus filtros (HU-ST-02).
 /// - `GET /incidencias/{id}` — detalle con `historial` (HU-AL-07).
 /// - `GET /incidencias/{id}/foto` — imagen privada del reporte.
 /// - Respuesta `incident_public`:
@@ -89,12 +92,51 @@ class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
   }
 
   @override
-  Future<List<IncidenciaModel>> listarMisReportes() async {
+  Future<List<IncidenciaModel>> listarMisReportes() => _listar(
+    Uri.parse('$_base/incidencias/mis-reportes'),
+    mensaje404: 'No se encontraron tus reportes.',
+  );
+
+  @override
+  Future<List<IncidenciaModel>> listarIncidencias(FiltroIncidencias filtro) {
+    final parametros = {
+      'estado': ?filtro.estado?.valorApi,
+      'laboratorio': ?filtro.laboratorio,
+      'desde': ?filtro.inicio?.toUtc().toIso8601String(),
+      'hasta': ?filtro.fin?.toUtc().toIso8601String(),
+    };
+    final uri = Uri.parse('$_base/incidencias');
+    return _listar(
+      parametros.isEmpty ? uri : uri.replace(queryParameters: parametros),
+      mensaje404: 'No se encontraron las incidencias.',
+    );
+  }
+
+  @override
+  Future<List<String>> listarLaboratorios() async {
     final response = await _enviar(
-      http.Request('GET', Uri.parse('$_base/incidencias/mis-reportes')),
+      http.Request('GET', Uri.parse('$_base/incidencias/laboratorios')),
     );
     if (response.statusCode != 200) {
-      _throwHttpError(response, mensaje404: 'No se encontraron tus reportes.');
+      _throwHttpError(
+        response,
+        mensaje404: 'No se encontraron los laboratorios.',
+      );
+    }
+    try {
+      return (jsonDecode(response.body) as List).cast<String>().toList();
+    } catch (_) {
+      throw const ServerException();
+    }
+  }
+
+  Future<List<IncidenciaModel>> _listar(
+    Uri uri, {
+    required String mensaje404,
+  }) async {
+    final response = await _enviar(http.Request('GET', uri));
+    if (response.statusCode != 200) {
+      _throwHttpError(response, mensaje404: mensaje404);
     }
     try {
       return [

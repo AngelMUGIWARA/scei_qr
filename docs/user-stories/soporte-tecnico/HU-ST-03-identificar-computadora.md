@@ -19,14 +19,14 @@
 ---
 
 ### Criterios de Aceptación (Confirmation / Pruebas)
-- [ ] El detalle muestra descripción, tipo de problema, alumno que reportó, fecha, hora y estado.
-- [ ] También se muestran los datos del equipo: identificador, laboratorio y ubicación dentro del laboratorio.
-- [ ] Se muestra el historial de cambios de estado de la incidencia.
-- [ ] Si existe una foto adjunta, se puede visualizar.
+- [x] El detalle muestra descripción, tipo de problema, alumno que reportó, fecha, hora y estado.
+- [x] También se muestran los datos del equipo: identificador, laboratorio y ubicación dentro del laboratorio.
+- [x] Se muestra el historial de cambios de estado de la incidencia.
+- [x] Si existe una foto adjunta, se puede visualizar.
 
 ---
 
 ### Tareas de Ingeniería (Engineering Tasks)
-- [ ] Endpoint de detalle de incidencia con datos del equipo y su ubicación.
-- [ ] Pantalla de detalle con historial de cambios de estado.
-- [ ] Mostrar la imagen adjunta cuando exista.
+- [x] Endpoint de detalle de incidencia con datos del equipo y su ubicación.
+- [x] Pantalla de detalle con historial de cambios de estado.
+- [x] Mostrar la imagen adjunta cuando exista.

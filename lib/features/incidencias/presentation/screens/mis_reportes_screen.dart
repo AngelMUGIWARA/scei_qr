@@ -9,6 +9,7 @@ import '../../domain/repositories/incidencias_repository.dart';
 import '../../domain/usecases/listar_mis_reportes_usecase.dart';
 import '../providers/consulta_provider.dart';
 import '../widgets/chip_estado.dart';
+import '../widgets/detalle_incidencia.dart';
 import '../widgets/vista_consulta.dart';
 import 'detalle_reporte_screen.dart';
 

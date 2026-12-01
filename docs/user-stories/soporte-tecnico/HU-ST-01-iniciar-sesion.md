@@ -19,14 +19,14 @@
 ---
 
 ### Criterios de Aceptación (Confirmation / Pruebas)
-- [ ] Se muestra un formulario con usuario y contraseña.
-- [ ] Solo pueden ingresar las cuentas de soporte técnico activas.
-- [ ] Con credenciales incorrectas o cuenta desactivada se muestra un mensaje de error.
-- [ ] Al ingresar se muestra la pantalla principal de soporte con las incidencias.
+- [x] Se muestra un formulario con usuario y contraseña.
+- [x] Solo pueden ingresar las cuentas de soporte técnico activas.
+- [x] Con credenciales incorrectas o cuenta desactivada se muestra un mensaje de error.
+- [x] Al ingresar se muestra la pantalla principal de soporte con las incidencias.
 
 ---
 
 ### Tareas de Ingeniería (Engineering Tasks)
-- [ ] Adaptar el flujo de login para cuentas con rol Soporte técnico.
-- [ ] Validar que solo cuentas activas puedan autenticarse.
-- [ ] Pruebas de intento de acceso con una cuenta desactivada.
+- [x] Adaptar el flujo de login para cuentas con rol Soporte técnico.
+- [x] Validar que solo cuentas activas puedan autenticarse.
+- [x] Pruebas de intento de acceso con una cuenta desactivada.
