@@ -36,4 +36,4 @@
 
 > **Nota:** Mejora opcional fuera del alcance base del documento del proyecto.
 >
-> **Pendiente:** la imagen se muestra al alumno en la confirmación. El endpoint ya la permite a soporte y administrador; falta mostrarla cuando existan sus pantallas de detalle (HU-ST-02, HU-ST-03, HU-AD-09 y HU-AL-07) con el widget `FotoIncidencia`.
+> **Pendiente:** la imagen se muestra al alumno en la confirmación y en el detalle de su reporte (HU-AL-07). El endpoint ya la permite a soporte y administrador; falta mostrarla cuando existan sus pantallas de detalle (HU-ST-02, HU-ST-03 y HU-AD-09) con el widget `FotoIncidencia`.

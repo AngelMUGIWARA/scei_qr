@@ -23,6 +23,15 @@ class IncidenciasRepositoryImpl implements IncidenciasRepository {
   }
 
   @override
+  Future<List<Incidencia>> listarMisReportes() async => [
+    for (final modelo in await _remote.listarMisReportes()) modelo.toEntity(),
+  ];
+
+  @override
+  Future<Incidencia> obtenerDetalle(int incidenciaId) async =>
+      (await _remote.obtenerDetalle(incidenciaId)).toEntity();
+
+  @override
   Future<Uint8List> obtenerFoto(int incidenciaId) =>
       _remote.obtenerFoto(incidenciaId);
 }

@@ -19,6 +19,8 @@ typedef TokenProvider = Future<String?> Function();
 /// - `POST /incidencias` — rol ALUMNO, `multipart/form-data` con los campos
 ///   `equipoId`, `tipo`, `descripcion`, `idempotencyKey` y el archivo opcional
 ///   `foto` (HU-AL-08).
+/// - `GET /incidencias/mis-reportes` — reportes del alumno (HU-AL-07).
+/// - `GET /incidencias/{id}` — detalle con `historial` (HU-AL-07).
 /// - `GET /incidencias/{id}/foto` — imagen privada del reporte.
 /// - Respuesta `incident_public`:
 ///   `{ id, folio, tipo, equipoId, reportadaPorId, atendidaPorId, titulo, descripcion,
@@ -77,6 +79,41 @@ class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
       _throwHttpError(response);
     }
 
+    try {
+      return IncidenciaModel.fromJson(
+        jsonDecode(response.body) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      throw const ServerException();
+    }
+  }
+
+  @override
+  Future<List<IncidenciaModel>> listarMisReportes() async {
+    final response = await _enviar(
+      http.Request('GET', Uri.parse('$_base/incidencias/mis-reportes')),
+    );
+    if (response.statusCode != 200) {
+      _throwHttpError(response, mensaje404: 'No se encontraron tus reportes.');
+    }
+    try {
+      return [
+        for (final json in jsonDecode(response.body) as List)
+          IncidenciaModel.fromJson(json as Map<String, dynamic>),
+      ];
+    } catch (_) {
+      throw const ServerException();
+    }
+  }
+
+  @override
+  Future<IncidenciaModel> obtenerDetalle(int incidenciaId) async {
+    final response = await _enviar(
+      http.Request('GET', Uri.parse('$_base/incidencias/$incidenciaId')),
+    );
+    if (response.statusCode != 200) {
+      _throwHttpError(response, mensaje404: 'El reporte ya no existe.');
+    }
     try {
       return IncidenciaModel.fromJson(
         jsonDecode(response.body) as Map<String, dynamic>,
