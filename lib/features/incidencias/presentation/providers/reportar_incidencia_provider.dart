@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/errors/app_exception.dart';
+import '../../../../core/utils/idempotency_key.dart';
 import '../../../../dominio/equipo.dart';
 import '../../../../dominio/incidencia.dart';
 import '../../../../dominio/nueva_incidencia.dart';
@@ -29,9 +30,6 @@ enum ReporteIncidenciaStatus {
 class ReportarIncidenciaProvider extends ChangeNotifier {
   ReportarIncidenciaProvider(this._useCase, this._equipo);
 
-  /// Longitud máxima de la descripción (CA HU-AL-06).
-  static const int maxDescripcion = 500;
-
   final ReportarIncidenciaUseCase _useCase;
   final Equipo _equipo;
 
@@ -46,6 +44,10 @@ class ReportarIncidenciaProvider extends ChangeNotifier {
   bool _reintentable = false;
   bool _disposed = false;
 
+  /// Clave por contenido: reintentar lo mismo no duplica el reporte, y un
+  /// reporte editado es otro reporte.
+  final Map<(TipoProblema?, String), String> _claves = {};
+
   // ── Getters ──────────────────────────────────────────────────────────────
 
   ReporteIncidenciaStatus get status => _status;
@@ -55,11 +57,6 @@ class ReportarIncidenciaProvider extends ChangeNotifier {
   String? get error => _error;
   bool get reintentable => _reintentable;
   Equipo get equipo => _equipo;
-
-  /// `true` cuando la descripción tiene contenido (el otro campo
-  /// obligatorio, el tipo, se valida al intentar enviar). El botón se
-  /// habilita solo con esto (CA HU-AL-06).
-  bool get descripcionLista => _descripcion.trim().isNotEmpty;
 
   // ── Acciones del formulario ───────────────────────────────────────────────
 
@@ -75,29 +72,26 @@ class ReportarIncidenciaProvider extends ChangeNotifier {
     _notificar();
   }
 
-  /// Devuelve el mensaje de error de descripción solo cuando el campo
-  /// fue tocado y está vacío (usado por el TextField).
-  String? validarDescripcion(String valor) {
-    if (valor.trim().isEmpty) return 'La descripción es obligatoria.';
-    return null;
-  }
-
-  /// Mensaje para el selector de tipo cuando falta la selección obligatoria.
-  String? validarTipo() {
-    if (_tipo == null) return 'Elige el tipo de problema.';
-    return null;
-  }
-
   // ── Envío ─────────────────────────────────────────────────────────────────
 
   Future<void> enviar() async {
-    // Validación de campos obligatorios antes de enviar (CA HU-AL-06):
-    // sin tipo elegido o sin descripción no se hace la petición. Tampoco se
-    // reenvía mientras la petición esté en vuelo o ya haya sido confirmada
-    // (protección contra toques repetidos).
-    if (_tipo == null || _descripcion.trim().isEmpty) return;
+    // Protección contra toques repetidos.
     if (_status == ReporteIncidenciaStatus.enviando) return;
     if (_status == ReporteIncidenciaStatus.enviado) return;
+
+    // CA HU-AL-06: sin los campos obligatorios no se hace la petición; el
+    // formulario ya muestra qué falta.
+    final texto = _descripcion.trim();
+    final datos = NuevaIncidencia(
+      equipoId: _equipo.id,
+      tipo: _tipo,
+      descripcion: texto,
+      idempotencyKey: _claves.putIfAbsent((
+        _tipo,
+        texto,
+      ), generarIdempotencyKey),
+    );
+    if (datos.error != null) return;
 
     _status = ReporteIncidenciaStatus.enviando;
     _error = null;
@@ -105,13 +99,7 @@ class ReportarIncidenciaProvider extends ChangeNotifier {
     _notificar();
 
     try {
-      _incidencia = await _useCase(
-        NuevaIncidencia(
-          equipoId: _equipo.id,
-          tipo: _tipo!,
-          descripcion: _descripcion.trim(),
-        ),
-      );
+      _incidencia = await _useCase(datos);
       _status = ReporteIncidenciaStatus.enviado;
     } on NetworkException catch (e) {
       _error = e.message;

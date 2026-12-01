@@ -28,6 +28,9 @@ enum TipoProblema {
     }
   }
 
+  /// Valor del campo `tipo` en la API.
+  String get valorApi => name.toUpperCase();
+
   static TipoProblema desdeApi(String valor) {
     switch (valor.toUpperCase()) {
       case 'HARDWARE':
@@ -44,20 +47,23 @@ enum TipoProblema {
   }
 }
 
-/// Estados de una incidencia que el alumno puede ver (README §3).
-///
-/// Esta iteración solo expone "Pendiente": es el estado con el que se crea
-/// el reporte. Los estados que aplicará soporte (en atención / resuelta)
-/// se incorporarán cuando el equipo los publique en el API.
+/// Estados de una incidencia (README §3).
 enum EstadoIncidencia {
-  pendiente;
+  pendiente('PENDIENTE', 'Pendiente'),
+  enAtencion('EN_ATENCION', 'En atención'),
+  resuelta('RESUELTA', 'Resuelta');
+
+  const EstadoIncidencia(this.valorApi, this.etiqueta);
+
+  final String valorApi;
 
   /// Etiqueta visible en la UI.
-  String get etiqueta => 'Pendiente';
+  final String etiqueta;
 
-  /// El backend solo devuelve `PENDIENTE` por ahora; cualquier otro valor
-  /// se toma como pendiente.
-  static EstadoIncidencia desdeApi(String valor) => EstadoIncidencia.pendiente;
+  static EstadoIncidencia desdeApi(String valor) => values.firstWhere(
+    (estado) => estado.valorApi == valor.toUpperCase(),
+    orElse: () => throw FormatException('Estado de incidencia: $valor'),
+  );
 }
 
 /// Entidad de dominio que representa una incidencia reportada.

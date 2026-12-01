@@ -12,8 +12,9 @@ class IncidenciasRepositoryImpl implements IncidenciasRepository {
   Future<Incidencia> reportarIncidencia(NuevaIncidencia datos) async {
     final model = await _remote.reportarIncidencia(
       equipoId: datos.equipoId,
-      tipo: datos.tipo,
+      tipo: datos.tipo!,
       descripcion: datos.descripcion,
+      idempotencyKey: datos.idempotencyKey,
     );
     return model.toEntity();
   }

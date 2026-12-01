@@ -152,12 +152,9 @@ class _EscanearQrBody extends StatelessWidget {
             // HU-AL-06: en modo reporte el equipo ya identificado alimenta
             // el formulario; no se inicia uso.
             if (modoReporte) {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      ReportarIncidenciaScreen(equipo: provider.equipo!),
-                ),
-              );
+              Navigator.of(
+                context,
+              ).push(ReportarIncidenciaScreen.ruta(provider.equipo!));
               return;
             }
             Navigator.of(context).push(

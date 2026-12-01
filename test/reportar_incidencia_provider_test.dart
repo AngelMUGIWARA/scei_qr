@@ -37,7 +37,6 @@ void main() {
       expect(provider.status, ReporteIncidenciaStatus.formulario);
       expect(provider.tipo, isNull);
       expect(provider.descripcion, isEmpty);
-      expect(provider.descripcionLista, isFalse);
       expect(provider.incidencia, isNull);
       expect(provider.error, isNull);
     });
@@ -77,7 +76,6 @@ void main() {
 
         expect(repo.llamadas, 0);
         expect(provider.tipo, isNull);
-        expect(provider.validarTipo(), 'Elige el tipo de problema.');
       },
     );
 
@@ -105,7 +103,7 @@ void main() {
       await provider.enviar();
 
       expect(provider.status, ReporteIncidenciaStatus.enviado);
-      expect(provider.incidencia!.folio, 'INC-000042');
+      expect(provider.incidencia!.folio, 'INC-2026-0042');
       expect(provider.error, isNull);
       expect(provider.reintentable, isFalse);
     });
@@ -188,7 +186,7 @@ void main() {
       expect(repo.ultimoEnvio!.tipo, TipoProblema.otro);
       expect(repo.ultimoEnvio!.descripcion, 'Se reinicia solo');
       expect(provider.status, ReporteIncidenciaStatus.enviado);
-      expect(provider.incidencia!.folio, 'INC-000007');
+      expect(provider.incidencia!.folio, 'INC-2026-0007');
     });
 
     test(
@@ -208,7 +206,6 @@ void main() {
         // Regresión: el texto y el tipo escritos no se pierden.
         expect(provider.descripcion, 'El teclado no responde');
         expect(provider.tipo, TipoProblema.software);
-        expect(provider.descripcionLista, isTrue);
       },
     );
 
@@ -228,21 +225,94 @@ void main() {
       await pendiente;
     });
 
-    test('los mensajes de validación cubren descripción y tipo', () {
-      final provider = _provider(FakeIncidenciasRepository());
+    test('reintentar lo mismo usa la misma clave', () async {
+      final repo = FakeIncidenciasRepository(error: const NetworkException());
+      final provider = _provider(repo)..cambiarTipo(TipoProblema.red);
+      _escribir(provider);
 
-      expect(provider.validarDescripcion(''), 'La descripción es obligatoria.');
-      expect(provider.validarDescripcion('   '), isNotNull);
-      expect(provider.validarDescripcion('texto'), isNull);
-      expect(provider.validarTipo(), isNotNull);
+      await provider.enviar();
+      await provider.reintentar();
+      provider.volverAlFormulario();
+      _escribir(provider, '  La pantalla parpadea ');
+      await provider.enviar();
 
-      provider.cambiarTipo(TipoProblema.red);
-
-      expect(provider.validarTipo(), isNull);
+      expect(repo.claves, hasLength(3));
+      expect(repo.claves.toSet(), hasLength(1));
     });
 
-    test('la descripción tiene un límite de longitud', () {
-      expect(ReportarIncidenciaProvider.maxDescripcion, 500);
+    test('al editar cambia la clave y al deshacer recupera la suya', () async {
+      final repo = FakeIncidenciasRepository(error: const NetworkException());
+      final provider = _provider(repo)..cambiarTipo(TipoProblema.red);
+      _escribir(provider, 'A');
+      await provider.enviar();
+
+      provider
+        ..volverAlFormulario()
+        ..cambiarDescripcion('B');
+      await provider.enviar();
+      provider
+        ..volverAlFormulario()
+        ..cambiarDescripcion('A');
+      await provider.enviar();
+      provider
+        ..volverAlFormulario()
+        ..cambiarTipo(TipoProblema.otro);
+      await provider.enviar();
+
+      final [primera, editada, deshecha, otroTipo] = repo.claves;
+      expect(deshecha, primera);
+      expect({primera, editada, otroTipo}, hasLength(3));
+    });
+
+    test('dos pantallas usan claves distintas para el mismo texto', () async {
+      final repo = FakeIncidenciasRepository();
+      for (var i = 0; i < 2; i++) {
+        final provider = _provider(repo)..cambiarTipo(TipoProblema.red);
+        _escribir(provider);
+        await provider.enviar();
+      }
+
+      expect(repo.claves.toSet(), hasLength(2));
+    });
+  });
+
+  group('NuevaIncidencia — HU-AL-06 (validaciones)', () {
+    NuevaIncidencia datos({
+      TipoProblema? tipo = TipoProblema.red,
+      String descripcion = 'Sin red',
+    }) => NuevaIncidencia(
+      equipoId: 12,
+      tipo: tipo,
+      descripcion: descripcion,
+      idempotencyKey: 'clave',
+    );
+
+    for (final (nombre, invalida) in [
+      ('sin tipo', datos(tipo: null)),
+      ('sin descripción', datos(descripcion: '')),
+      ('solo espacios', datos(descripcion: ' \n\t ')),
+      ('501 caracteres', datos(descripcion: 'x' * 501)),
+      // Cada uno cuenta 7 para el servidor aunque se vea como uno.
+      ('emojis compuestos', datos(descripcion: '👨‍👩‍👧‍👦' * 72)),
+    ]) {
+      test('el caso de uso rechaza $nombre sin llamar a la API', () async {
+        final repo = FakeIncidenciasRepository();
+
+        await expectLater(
+          ReportarIncidenciaUseCase(repo)(invalida),
+          throwsA(isA<ValidationException>()),
+        );
+        expect(repo.llamadas, 0);
+      });
+    }
+
+    test('acepta 500 caracteres sin contar los espacios de los extremos', () {
+      expect(datos(descripcion: '  ${'ñ' * 500}  ').error, isNull);
+    });
+
+    test('los mensajes indican qué falta', () {
+      expect(datos(tipo: null).error, 'Elige el tipo de problema.');
+      expect(datos(descripcion: ' ').error, 'La descripción es obligatoria.');
     });
   });
 }

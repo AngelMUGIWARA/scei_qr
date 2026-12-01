@@ -8,5 +8,6 @@ abstract class IncidenciasRemoteDataSource {
     required int equipoId,
     required TipoProblema tipo,
     required String descripcion,
+    required String idempotencyKey,
   });
 }

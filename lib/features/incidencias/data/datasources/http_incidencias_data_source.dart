@@ -15,16 +15,15 @@ typedef TokenProvider = Future<String?> Function();
 ///
 /// Contrato real (`scei_qr_api`, `app/api/v1/routers/incidencias.py`):
 /// - `POST /incidencias` — rol ALUMNO, `multipart/form-data` con los campos
-///   `equipoId`, `titulo`, `descripcion` y el archivo opcional `foto`
-///   (HU-AL-08, fuera de alcance: no se envía).
+///   `equipoId`, `tipo`, `descripcion`, `idempotencyKey` y el archivo opcional
+///   `foto` (HU-AL-08, fuera de alcance: no se envía).
 /// - Respuesta `incident_public`:
-///   `{ id, equipoId, reportadaPorId, atendidaPorId, titulo, descripcion,
+///   `{ id, folio, tipo, equipoId, reportadaPorId, atendidaPorId, titulo, descripcion,
 ///      fotoUrl, estado, solucion, creadaEn, actualizadaEn, equipo,
 ///      reportadaPor, atendidaPor }`.
 ///
-/// El endpoint no recibe un campo `tipo`: el tipo de problema se manda en
-/// `titulo` (único título que acepta el API). El backend tampoco expone
-/// `folio`; se deriva del `id` en el modelo (TODO-PENDIENTE).
+/// El folio lo genera el servidor. Repetir la misma `idempotencyKey` devuelve
+/// el reporte ya creado en lugar de duplicarlo.
 class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
   HttpIncidenciasDataSource({
     required this.baseUrl,
@@ -45,14 +44,16 @@ class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
     required int equipoId,
     required TipoProblema tipo,
     required String descripcion,
+    required String idempotencyKey,
   }) async {
     final uri = Uri.parse('$_base/incidencias');
     final response = await _post(
       uri,
       fields: {
         'equipoId': '$equipoId',
-        'titulo': tipo.etiqueta,
+        'tipo': tipo.valorApi,
         'descripcion': descripcion.trim(),
+        'idempotencyKey': idempotencyKey,
       },
     );
 
@@ -63,7 +64,6 @@ class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
     try {
       return IncidenciaModel.fromJson(
         jsonDecode(response.body) as Map<String, dynamic>,
-        tipo: tipo,
       );
     } catch (_) {
       throw const ServerException();

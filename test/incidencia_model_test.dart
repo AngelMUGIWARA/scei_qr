@@ -7,8 +7,9 @@ void main() {
   Map<String, dynamic> json({
     int id = 42,
     String creadaEn = '2026-11-25T10:30:00.000Z',
-    Object? folio,
-    Object? tipo,
+    Object? folio = 'INC-2026-0042',
+    Object? tipo = 'HARDWARE',
+    String estado = 'PENDIENTE',
     Object? equipo,
   }) => {
     'id': id,
@@ -18,7 +19,7 @@ void main() {
     'titulo': 'Hardware',
     'descripcion': 'La pantalla parpadea',
     'fotoUrl': null,
-    'estado': 'PENDIENTE',
+    'estado': estado,
     'solucion': null,
     'creadaEn': creadaEn,
     'actualizadaEn': '2026-11-25T10:30:00.000Z',
@@ -30,41 +31,25 @@ void main() {
   };
 
   group('IncidenciaModel — HU-AL-06 (folio)', () {
-    test('deriva el folio INC-000042 con 6 dígitos', () {
-      final model = IncidenciaModel.fromJson(
-        json(id: 42),
-        tipo: TipoProblema.hardware,
-      );
-
-      expect(model.folio, 'INC-000042');
-      expect(model.id, 42);
+    test('usa el folio del servidor sin modificarlo', () {
+      expect(IncidenciaModel.fromJson(json()).folio, 'INC-2026-0042');
     });
 
-    test('con un id de 6 dígitos no agrega relleno', () {
-      final model = IncidenciaModel.fromJson(
-        json(id: 123456),
-        tipo: TipoProblema.hardware,
-      );
-
-      expect(model.folio, 'INC-123456');
-    });
-
-    test('si el backend ya manda el folio se usa tal cual', () {
-      final model = IncidenciaModel.fromJson(
-        json(folio: 'INC-000099'),
-        tipo: TipoProblema.hardware,
-      );
-
-      expect(model.folio, 'INC-000099');
-    });
+    for (final folio in [null, '', '   ', 42]) {
+      test('un folio inválido ($folio) no se inventa', () {
+        expect(
+          () => IncidenciaModel.fromJson(json(folio: folio)),
+          throwsFormatException,
+        );
+      });
+    }
 
     test('la entidad de dominio conserva el folio', () {
       final entidad = IncidenciaModel.fromJson(
         json(id: 7),
-        tipo: TipoProblema.red,
       ).toEntity();
 
-      expect(entidad.folio, 'INC-000007');
+      expect(entidad.folio, 'INC-2026-0042');
     });
   });
 
@@ -72,7 +57,6 @@ void main() {
     test('creadaEn en UTC se conserva como instante UTC', () {
       final model = IncidenciaModel.fromJson(
         json(creadaEn: '2026-11-25T10:30:00.000Z'),
-        tipo: TipoProblema.hardware,
       );
 
       expect(model.fechaReporte.isUtc, isTrue);
@@ -82,7 +66,6 @@ void main() {
     test('creadaEn con offset se convierte al mismo instante', () {
       final model = IncidenciaModel.fromJson(
         json(creadaEn: '2026-11-25T04:30:00-06:00'),
-        tipo: TipoProblema.hardware,
       );
 
       expect(model.fechaReporte.toUtc(), DateTime.utc(2026, 11, 25, 10, 30));
@@ -91,7 +74,6 @@ void main() {
     test('creadaEn sin zona horaria se interpreta como hora local', () {
       final model = IncidenciaModel.fromJson(
         json(creadaEn: '2026-11-25T10:30:00'),
-        tipo: TipoProblema.hardware,
       );
 
       expect(model.fechaReporte.isUtc, isFalse);
@@ -102,7 +84,6 @@ void main() {
       expect(
         () => IncidenciaModel.fromJson(
           json(creadaEn: 'ayer'),
-          tipo: TipoProblema.hardware,
         ),
         throwsFormatException,
       );
@@ -112,8 +93,10 @@ void main() {
   group('IncidenciaModel — HU-AL-06 (resto del mapeo)', () {
     test('mapea los campos del serializador incident_public', () {
       final model = IncidenciaModel.fromJson(
-        json(equipo: {'codigo': 'LAB-PC-001', 'ubicacion': 'Laboratorio 1'}),
-        tipo: TipoProblema.software,
+        json(
+          tipo: 'SOFTWARE',
+          equipo: {'codigo': 'LAB-PC-001', 'ubicacion': 'Laboratorio 1'},
+        ),
       );
 
       expect(model.equipoId, 12);
@@ -125,28 +108,29 @@ void main() {
       expect(model.equipoUbicacion, 'Laboratorio 1');
     });
 
-    test('el tipo viene del parámetro porque el API no lo expone', () {
-      final model = IncidenciaModel.fromJson(
-        json(),
-        tipo: TipoProblema.perifericos,
+    for (final (valor, estado, etiqueta) in [
+      ('PENDIENTE', EstadoIncidencia.pendiente, 'Pendiente'),
+      ('EN_ATENCION', EstadoIncidencia.enAtencion, 'En atención'),
+      ('RESUELTA', EstadoIncidencia.resuelta, 'Resuelta'),
+    ]) {
+      test('conserva el estado $valor', () {
+        final model = IncidenciaModel.fromJson(json(estado: valor));
+
+        expect(model.estado, estado);
+        expect(model.estado.etiqueta, etiqueta);
+      });
+    }
+
+    test('un estado desconocido no se toma como pendiente', () {
+      expect(
+        () => IncidenciaModel.fromJson(json(estado: 'CANCELADA')),
+        throwsFormatException,
       );
-
-      expect(model.tipo, TipoProblema.perifericos);
-    });
-
-    test('si algún día el API expone "tipo" tiene prioridad', () {
-      final model = IncidenciaModel.fromJson(
-        json(tipo: 'RED'),
-        tipo: TipoProblema.hardware,
-      );
-
-      expect(model.tipo, TipoProblema.red);
     });
 
     test('sin equipo embebido los campos opcionales quedan nulos', () {
       final model = IncidenciaModel.fromJson(
         json(equipo: null),
-        tipo: TipoProblema.hardware,
       );
 
       expect(model.equipoIdentificador, isNull);
@@ -157,7 +141,7 @@ void main() {
       final roto = json()..remove('reportadaPorId');
 
       expect(
-        () => IncidenciaModel.fromJson(roto, tipo: TipoProblema.hardware),
+        () => IncidenciaModel.fromJson(roto),
         throwsFormatException,
       );
     });

@@ -17,6 +17,7 @@ import 'package:scei_qr/features/usos/domain/uso_pendiente.dart';
 import 'package:scei_qr/features/usos/presentation/providers/sincronizacion_usos_provider.dart';
 import 'package:scei_qr/features/usos/presentation/widgets/uso_activo_card.dart';
 
+import 'fakes_auth.dart';
 import 'fakes_incidencias.dart';
 import 'fakes_usos.dart';
 
@@ -115,6 +116,7 @@ Future<void> _pantalla(WidgetTester tester, _FakeUsosRepository repo) async {
         Provider<IncidenciasRepository>.value(
           value: FakeIncidenciasRepository(),
         ),
+        ChangeNotifierProvider.value(value: await authConSesion()),
       ],
       child: MaterialApp(
         home: Scaffold(body: ListView(children: [_card(repo)])),

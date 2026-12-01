@@ -161,12 +161,9 @@ class _UsoActivoBody extends StatelessWidget {
           // identificado; el resumen de uso finalizado no reporta.
           onReportar: uso.equipo == null
               ? null
-              : () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        ReportarIncidenciaScreen(equipo: uso.equipo!),
-                  ),
-                ),
+              : () => Navigator.of(
+                  context,
+                ).push(ReportarIncidenciaScreen.ruta(uso.equipo!)),
         );
 
       case UsoActivoStatus.finalizado:

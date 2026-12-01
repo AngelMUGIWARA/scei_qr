@@ -7,6 +7,8 @@ import '../../../../dominio/incidencia.dart';
 /// ```json
 /// {
 ///   "id": 1,
+///   "folio": "INC-2026-0001",
+///   "tipo": "HARDWARE",
 ///   "equipoId": 3,
 ///   "reportadaPorId": 7,
 ///   "atendidaPorId": null,
@@ -23,9 +25,7 @@ import '../../../../dominio/incidencia.dart';
 /// }
 /// ```
 ///
-/// El API **no expone `folio`**: se deriva del `id` mientras el backend lo
-/// agrega (TODO-PENDIENTE). Tampoco devuelve `tipo`; se recibe por parámetro
-/// porque el tipo de problema viaja en el campo `titulo`.
+/// El `folio` siempre es el del servidor: nunca se inventa en la app.
 class IncidenciaModel {
   const IncidenciaModel({
     required this.id,
@@ -51,11 +51,10 @@ class IncidenciaModel {
   final String? equipoIdentificador;
   final String? equipoUbicacion;
 
-  factory IncidenciaModel.fromJson(
-    Map<String, dynamic> json, {
-    TipoProblema? tipo,
-  }) {
+  factory IncidenciaModel.fromJson(Map<String, dynamic> json) {
     final rawId = json['id'];
+    final rawFolio = json['folio'];
+    final rawTipo = json['tipo'];
     final rawEquipoId = json['equipoId'];
     final rawAlumnoId = json['reportadaPorId'];
     final rawDescripcion = json['descripcion'];
@@ -63,6 +62,9 @@ class IncidenciaModel {
     final rawFecha = json['creadaEn'];
 
     if (rawId is! num ||
+        rawFolio is! String ||
+        rawFolio.trim().isEmpty ||
+        rawTipo is! String ||
         rawEquipoId is! num ||
         rawAlumnoId is! num ||
         rawDescripcion is! String ||
@@ -70,14 +72,6 @@ class IncidenciaModel {
         rawFecha is! String) {
       throw const FormatException('Respuesta de incidencia inválida');
     }
-
-    // Folio: el backend aún no lo devuelve (TODO-PENDIENTE). Se deriva un
-    // identificador estable a partir del id del recurso para poder mostrarlo
-    // al alumno como folio de seguimiento.
-    final rawFolio = json['folio'];
-    final folio = rawFolio is String && rawFolio.isNotEmpty
-        ? rawFolio
-        : 'INC-${rawId.toInt().toString().padLeft(6, '0')}';
 
     // Datos del equipo embebidos (opcionales).
     String? equipoIdentificador;
@@ -92,10 +86,10 @@ class IncidenciaModel {
 
     return IncidenciaModel(
       id: rawId.toInt(),
-      folio: folio,
+      folio: rawFolio,
       equipoId: rawEquipoId.toInt(),
       alumnoId: rawAlumnoId.toInt(),
-      tipo: _resolverTipo(json, tipo),
+      tipo: TipoProblema.desdeApi(rawTipo),
       descripcion: rawDescripcion,
       estado: EstadoIncidencia.desdeApi(rawEstado),
       fechaReporte: DateTime.parse(rawFecha),
@@ -104,29 +98,16 @@ class IncidenciaModel {
     );
   }
 
-  /// El API no tiene campo `tipo`: se usa el que envió el usuario; si algún
-  /// día el backend lo expone, tiene prioridad.
-  static TipoProblema _resolverTipo(
-    Map<String, dynamic> json,
-    TipoProblema? respaldo,
-  ) {
-    final rawTipo = json['tipo'];
-    if (rawTipo is String && rawTipo.isNotEmpty) {
-      return TipoProblema.desdeApi(rawTipo);
-    }
-    return respaldo ?? TipoProblema.otro;
-  }
-
   Incidencia toEntity() => Incidencia(
-        id: id,
-        folio: folio,
-        equipoId: equipoId,
-        alumnoId: alumnoId,
-        tipo: tipo,
-        descripcion: descripcion,
-        estado: estado,
-        fechaReporte: fechaReporte,
-        equipoIdentificador: equipoIdentificador,
-        equipoUbicacion: equipoUbicacion,
-      );
+    id: id,
+    folio: folio,
+    equipoId: equipoId,
+    alumnoId: alumnoId,
+    tipo: tipo,
+    descripcion: descripcion,
+    estado: estado,
+    fechaReporte: fechaReporte,
+    equipoIdentificador: equipoIdentificador,
+    equipoUbicacion: equipoUbicacion,
+  );
 }

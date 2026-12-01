@@ -3,6 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../../../dominio/equipo.dart';
 import '../../../../dominio/incidencia.dart';
+import '../../../../dominio/nueva_incidencia.dart';
+import '../../../../dominio/permiso.dart';
+import '../../../../presentacion/acceso/ruta_protegida.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/repositories/incidencias_repository.dart';
 import '../../domain/usecases/reportar_incidencia_usecase.dart';
 import '../providers/reportar_incidencia_provider.dart';
@@ -19,6 +23,22 @@ class ReportarIncidenciaScreen extends StatelessWidget {
     required this.equipo,
     this.useCase,
   });
+
+  /// Ruta a la pantalla, protegida por el permiso del rol. Otra cuenta nunca
+  /// reutiliza lo escrito.
+  static Route<void> ruta(Equipo equipo) => MaterialPageRoute<void>(
+    builder: (context) {
+      final sesion = context.watch<AuthProvider>().session;
+      return RutaProtegida(
+        sesion: sesion,
+        permiso: Permiso.reportarIncidencia,
+        child: ReportarIncidenciaScreen(
+          key: ValueKey(sesion?.usuarioId),
+          equipo: equipo,
+        ),
+      );
+    },
+  );
 
   final Equipo equipo;
 
@@ -46,24 +66,28 @@ class _ReportarIncidenciaBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<ReportarIncidenciaProvider>();
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Reportar incidencia')),
-      body: switch (provider.status) {
-        ReporteIncidenciaStatus.formulario ||
-        ReporteIncidenciaStatus.enviando => _Formulario(
-          key: const Key('reporte_formulario'),
-        ),
-        ReporteIncidenciaStatus.enviado => _Confirmacion(
-          key: const Key('reporte_confirmacion'),
-          incidencia: provider.incidencia!,
-          equipo: provider.equipo,
-        ),
-        ReporteIncidenciaStatus.error => _ErrorEnvio(
-          key: const Key('reporte_error'),
-          mensaje: provider.error ?? 'No se pudo enviar el reporte.',
-          reintentable: provider.reintentable,
-        ),
-      },
+    return PopScope(
+      // Salir durante el envío perdería el folio del reporte.
+      canPop: provider.status != ReporteIncidenciaStatus.enviando,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Reportar incidencia')),
+        body: switch (provider.status) {
+          ReporteIncidenciaStatus.formulario ||
+          ReporteIncidenciaStatus.enviando => _Formulario(
+            key: const Key('reporte_formulario'),
+          ),
+          ReporteIncidenciaStatus.enviado => _Confirmacion(
+            key: const Key('reporte_confirmacion'),
+            incidencia: provider.incidencia!,
+            equipo: provider.equipo,
+          ),
+          ReporteIncidenciaStatus.error => _ErrorEnvio(
+            key: const Key('reporte_error'),
+            mensaje: provider.error ?? 'No se pudo enviar el reporte.',
+            reintentable: provider.reintentable,
+          ),
+        },
+      ),
     );
   }
 }
@@ -135,7 +159,7 @@ class _FormularioState extends State<_Formulario> {
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  provider.validarTipo()!,
+                  NuevaIncidencia.validarTipo(null)!,
                   key: const Key('reporte_error_tipo'),
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.error,
@@ -151,7 +175,7 @@ class _FormularioState extends State<_Formulario> {
               controller: _descripcionController,
               enabled: !enviando,
               maxLines: 4,
-              maxLength: ReportarIncidenciaProvider.maxDescripcion,
+              maxLength: NuevaIncidencia.maxDescripcion,
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
                 labelText: 'Descripción del problema *',
@@ -159,10 +183,11 @@ class _FormularioState extends State<_Formulario> {
                 border: OutlineInputBorder(),
                 alignLabelWithHint: true,
               ),
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               onChanged: provider.cambiarDescripcion,
               validator: (valor) {
                 if (!_intentoEnvio) return null;
-                return provider.validarDescripcion(valor ?? '');
+                return NuevaIncidencia.validarDescripcion(valor ?? '');
               },
             ),
             const SizedBox(height: 8),
@@ -173,8 +198,8 @@ class _FormularioState extends State<_Formulario> {
             ),
             const SizedBox(height: 32),
 
-            // Botón de envío — deshabilitado si falta la descripción
-            // obligatoria o mientras se envía (CA HU-AL-06).
+            // Si falta un campo obligatorio, al tocar el botón se avisa cuál
+            // (CA HU-AL-06).
             enviando
                 ? const Center(
                     key: Key('reporte_enviando'),
@@ -189,9 +214,7 @@ class _FormularioState extends State<_Formulario> {
                   )
                 : FilledButton.icon(
                     key: const Key('reporte_boton_enviar'),
-                    onPressed: !provider.descripcionLista
-                        ? null
-                        : () => _enviar(context, provider),
+                    onPressed: () => _enviar(provider),
                     icon: const Icon(Icons.send),
                     label: const Text('Enviar reporte'),
                   ),
@@ -207,7 +230,7 @@ class _FormularioState extends State<_Formulario> {
     );
   }
 
-  void _enviar(BuildContext context, ReportarIncidenciaProvider provider) {
+  void _enviar(ReportarIncidenciaProvider provider) {
     setState(() => _intentoEnvio = true);
 
     // Valida campos obligatorios antes de enviar (CA HU-AL-06): la

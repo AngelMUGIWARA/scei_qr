@@ -1,22 +1,30 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:scei_qr/core/errors/app_exception.dart';
 import 'package:scei_qr/dominio/incidencia.dart';
+import 'package:scei_qr/dominio/nueva_incidencia.dart';
+import 'package:scei_qr/dominio/rol.dart';
+import 'package:scei_qr/features/incidencias/domain/repositories/incidencias_repository.dart';
 import 'package:scei_qr/features/incidencias/domain/usecases/reportar_incidencia_usecase.dart';
 import 'package:scei_qr/features/incidencias/presentation/screens/reportar_incidencia_screen.dart';
 
+import 'fakes_auth.dart';
 import 'fakes_incidencias.dart';
 
 const _botonEnviar = Key('reporte_boton_enviar');
 const _campoDescripcion = Key('reporte_descripcion');
 const _chipSoftware = Key('reporte_tipo_software');
 
-/// Misma fórmula que usa la pantalla para la fecha del resumen.
-String _fechaEsperada() {
-  final fecha = DateTime.utc(2026, 11, 25, 10, 30).toLocal();
-  String dos(int valor) => valor.toString().padLeft(2, '0');
-  return '${dos(fecha.day)}/${dos(fecha.month)}/${fecha.year} '
-      '${dos(fecha.hour)}:${dos(fecha.minute)}';
+/// Repositorio que no responde hasta que la prueba lo indique.
+class _Lento extends FakeIncidenciasRepository {
+  final Completer<Incidencia> espera = Completer<Incidencia>();
+
+  @override
+  Future<Incidencia> reportarIncidencia(NuevaIncidencia datos) =>
+      espera.future;
 }
 
 Future<void> _pantalla(
@@ -65,29 +73,116 @@ Future<void> _enviar(WidgetTester tester) async {
 
 void main() {
   group('ReportarIncidenciaScreen — HU-AL-06 (formulario)', () {
-    testWidgets('el botón de enviar está deshabilitado sin descripción', (
+    for (final texto in ['', '     ']) {
+      testWidgets('sin campos ("$texto") no envía y avisa de cada uno', (
+        tester,
+      ) async {
+        final repo = FakeIncidenciasRepository();
+        await _pantalla(tester, repo);
+
+        await _escribir(tester, texto);
+        await _enviar(tester);
+
+        expect(repo.llamadas, 0);
+        expect(find.text('Elige el tipo de problema.'), findsOneWidget);
+        expect(find.text('La descripción es obligatoria.'), findsOneWidget);
+
+        // Los avisos desaparecen al completar los campos.
+        await _listoParaEnviar(tester);
+        expect(find.text('Elige el tipo de problema.'), findsNothing);
+        expect(find.text('La descripción es obligatoria.'), findsNothing);
+        await _enviar(tester);
+        expect(repo.llamadas, 1);
+      });
+    }
+
+    testWidgets('con tipo pero sin descripción avisa solo de esta', (
       tester,
     ) async {
-      await _pantalla(tester, FakeIncidenciasRepository());
+      final repo = FakeIncidenciasRepository();
+      await _pantalla(tester, repo);
 
-      expect(
-        tester.widget<FilledButton>(find.byKey(_botonEnviar)).onPressed,
-        isNull,
-      );
+      await _elegirSoftware(tester);
+      await _enviar(tester);
 
-      // Solo espacios: sigue deshabilitado.
-      await _escribir(tester, '     ');
-      expect(
-        tester.widget<FilledButton>(find.byKey(_botonEnviar)).onPressed,
-        isNull,
-      );
-
-      await _escribir(tester, 'La pantalla parpadea');
-      expect(
-        tester.widget<FilledButton>(find.byKey(_botonEnviar)).onPressed,
-        isNotNull,
-      );
+      expect(repo.llamadas, 0);
+      expect(find.text('Elige el tipo de problema.'), findsNothing);
+      expect(find.text('La descripción es obligatoria.'), findsOneWidget);
     });
+
+    testWidgets('mientras envía no se puede salir y perder el folio', (
+      tester,
+    ) async {
+      final repo = _Lento();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ReportarIncidenciaScreen(
+                    equipo: equipoDePrueba,
+                    useCase: ReportarIncidenciaUseCase(repo),
+                  ),
+                ),
+              ),
+              child: const Text('abrir'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('abrir'));
+      await tester.pumpAndSettle();
+      await _listoParaEnviar(tester);
+      await tester.ensureVisible(find.byKey(_botonEnviar));
+      await tester.tap(find.byKey(_botonEnviar));
+      await tester.pump();
+
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(ReportarIncidenciaScreen), findsOneWidget);
+
+      repo.espera.complete(incidenciaDePrueba());
+      await tester.pumpAndSettle();
+      expect(find.text('INC-2026-0042'), findsOneWidget);
+    });
+
+    for (final (rol, permitido) in [
+      (Rol.alumno, true),
+      (Rol.soporteTecnico, false),
+      (Rol.administrador, false),
+    ]) {
+      testWidgets('la ruta ${permitido ? 'admite' : 'rechaza'} a $rol', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              Provider<IncidenciasRepository>.value(
+                value: FakeIncidenciasRepository(),
+              ),
+              ChangeNotifierProvider.value(
+                value: await authConSesion(rol: rol),
+              ),
+            ],
+            child: MaterialApp(
+              onGenerateRoute: (_) =>
+                  ReportarIncidenciaScreen.ruta(equipoDePrueba),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('reporte_formulario')),
+          permitido ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.text('Acceso restringido'),
+          permitido ? findsNothing : findsOneWidget,
+        );
+      });
+    }
 
     testWidgets('el tipo de problema empieza sin selección y se puede elegir', (
       tester,
@@ -151,7 +246,11 @@ void main() {
       tester,
     ) async {
       final repo = FakeIncidenciasRepository()
-        ..incidencia = incidenciaDePrueba(tipo: TipoProblema.software);
+        ..incidencia = incidenciaDePrueba(
+          tipo: TipoProblema.software,
+          // Hora local fija, en UTC como la envía la API.
+          fecha: DateTime(2026, 11, 25, 9, 5).toUtc(),
+        );
       await _pantalla(tester, repo);
 
       await _listoParaEnviar(tester);
@@ -164,7 +263,7 @@ void main() {
 
       expect(find.byKey(const Key('reporte_confirmacion')), findsOneWidget);
       expect(find.byKey(const Key('reporte_folio')), findsOneWidget);
-      expect(find.text('INC-000042'), findsOneWidget);
+      expect(find.text('INC-2026-0042'), findsOneWidget);
       expect(
         find.textContaining('Equipo: LAB-PC-001', findRichText: true),
         findsOneWidget,
@@ -178,7 +277,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.textContaining(_fechaEsperada(), findRichText: true),
+        find.textContaining('25/11/2026 09:05', findRichText: true),
         findsOneWidget,
       );
       expect(find.byKey(const Key('reporte_boton_listo')), findsOneWidget);

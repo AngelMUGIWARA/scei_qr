@@ -19,9 +19,9 @@ import 'package:scei_qr/features/usos/domain/pagina_usos.dart';
 import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
 import 'package:scei_qr/features/usos/domain/usecases/registrar_uso_usecase.dart';
 
-import 'fakes_usos.dart';
-
+import 'fakes_auth.dart';
 import 'fakes_incidencias.dart';
+import 'fakes_usos.dart';
 
 class _FakeEquiposRepository implements EquiposRepository {
   _FakeEquiposRepository({this.equipo, this.error});
@@ -182,8 +182,13 @@ Future<void> _pantalla(
 }) async {
   await tester.pumpWidget(
     // HU-AL-06: el formulario de reporte resuelve su repositorio de aquí.
-    Provider<IncidenciasRepository>.value(
-      value: FakeIncidenciasRepository(),
+    MultiProvider(
+      providers: [
+        Provider<IncidenciasRepository>.value(
+          value: FakeIncidenciasRepository(),
+        ),
+        ChangeNotifierProvider.value(value: await authConSesion()),
+      ],
       child: MaterialApp(
         home: EscanearQrScreen(
           validarQrUseCase: ValidarQrUseCase(repo),

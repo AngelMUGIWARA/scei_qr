@@ -21,15 +21,16 @@ Incidencia incidenciaDePrueba({
   int id = 42,
   TipoProblema tipo = TipoProblema.hardware,
   String descripcion = 'La pantalla parpadea',
+  DateTime? fecha,
 }) => Incidencia(
   id: id,
-  folio: 'INC-${id.toString().padLeft(6, '0')}',
+  folio: 'INC-2026-${id.toString().padLeft(4, '0')}',
   equipoId: equipoDePrueba.id,
   alumnoId: 9,
   tipo: tipo,
   descripcion: descripcion,
   estado: EstadoIncidencia.pendiente,
-  fechaReporte: DateTime.utc(2026, 11, 25, 10, 30),
+  fechaReporte: fecha ?? DateTime.utc(2026, 11, 25, 10, 30),
   equipoIdentificador: equipoDePrueba.identificador,
   equipoUbicacion: equipoDePrueba.ubicacion,
 );
@@ -50,10 +51,14 @@ class FakeIncidenciasRepository implements IncidenciasRepository {
   /// Último payload recibido (para verificar tipo, descripción, equipo).
   NuevaIncidencia? ultimoEnvio;
 
+  /// Claves de idempotencia recibidas, en orden.
+  final List<String> claves = [];
+
   @override
   Future<Incidencia> reportarIncidencia(NuevaIncidencia datos) async {
     llamadas++;
     ultimoEnvio = datos;
+    claves.add(datos.idempotencyKey);
     final fallo = error;
     if (fallo != null) throw fallo;
     return incidencia ?? incidenciaDePrueba();

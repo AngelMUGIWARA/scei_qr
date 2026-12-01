@@ -1,16 +1,17 @@
+import '../../../../core/errors/app_exception.dart';
 import '../../../../dominio/incidencia.dart';
 import '../../../../dominio/nueva_incidencia.dart';
 import '../repositories/incidencias_repository.dart';
 
-/// HU-AL-06: envía el reporte de incidencia al backend.
-///
-/// El caso de uso delega directamente al repositorio; la validación de
-/// campos obligatorios ocurre en la capa de presentación antes de llamarlo.
+/// HU-AL-06: valida el reporte y lo envía al backend.
 class ReportarIncidenciaUseCase {
   const ReportarIncidenciaUseCase(this._repository);
 
   final IncidenciasRepository _repository;
 
-  Future<Incidencia> call(NuevaIncidencia datos) =>
-      _repository.reportarIncidencia(datos);
+  Future<Incidencia> call(NuevaIncidencia datos) async {
+    final error = datos.error;
+    if (error != null) throw ValidationException(error);
+    return _repository.reportarIncidencia(datos);
+  }
 }

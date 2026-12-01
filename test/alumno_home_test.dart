@@ -3,9 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:scei_qr/dominio/rol.dart';
 import 'package:scei_qr/dominio/uso.dart';
-import 'package:scei_qr/features/auth/domain/usecases/cerrar_sesion_usecase.dart';
-import 'package:scei_qr/features/auth/domain/usecases/login_usecase.dart';
-import 'package:scei_qr/features/auth/domain/usecases/restore_session_usecase.dart';
 import 'package:scei_qr/features/auth/presentation/providers/auth_provider.dart';
 import 'package:scei_qr/features/auth/presentation/screens/homes/alumno_home.dart';
 import 'package:scei_qr/features/usos/domain/pagina_usos.dart';
@@ -34,19 +31,6 @@ class _SinUsoActivoRepository implements UsosRepository {
   }) async => throw UnimplementedError();
 }
 
-Future<AuthProvider> _providerDeRol(Rol rol) async {
-  final repo = FakeAuthRepository(
-    alLogin: (_, _) async => sesionDePrueba(rol: rol),
-  );
-  final provider = AuthProvider(
-    loginUseCase: LoginUseCase(repo),
-    restoreSessionUseCase: RestoreSessionUseCase(repo),
-    cerrarSesionUseCase: CerrarSesionUseCase(repo),
-  );
-  await provider.login('alumno1', 'Password123!');
-  return provider;
-}
-
 Future<void> _pantalla(WidgetTester tester, AuthProvider auth) async {
   await tester.pumpWidget(
     MultiProvider(
@@ -65,7 +49,7 @@ void main() {
 
   group('AlumnoHome — HU-AL-06 (opción con Permiso.reportarIncidencia)', () {
     testWidgets('el alumno ve la opción "Reportar incidencia"', (tester) async {
-      await _pantalla(tester, await _providerDeRol(Rol.alumno));
+      await _pantalla(tester, await authConSesion(rol: Rol.alumno));
 
       final opcion = find.byKey(opcionReportar);
       expect(opcion, findsOneWidget);
@@ -77,7 +61,7 @@ void main() {
     });
 
     testWidgets('un rol sin el permiso no la ve', (tester) async {
-      await _pantalla(tester, await _providerDeRol(Rol.soporteTecnico));
+      await _pantalla(tester, await authConSesion(rol: Rol.soporteTecnico));
 
       expect(find.byKey(opcionReportar), findsNothing);
       expect(find.text('Reportar incidencia'), findsNothing);
@@ -87,7 +71,7 @@ void main() {
     });
 
     testWidgets('un administrador tampoco la ve', (tester) async {
-      await _pantalla(tester, await _providerDeRol(Rol.administrador));
+      await _pantalla(tester, await authConSesion(rol: Rol.administrador));
 
       expect(find.byKey(opcionReportar), findsNothing);
       expect(find.text('Reportar incidencia'), findsNothing);

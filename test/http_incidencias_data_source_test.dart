@@ -14,6 +14,8 @@ void main() {
   /// Respuesta real de `POST /incidencias` (serializador `incident_public`).
   Map<String, dynamic> cuerpoIncident({int id = 42}) => {
     'id': id,
+    'folio': 'INC-2026-0042',
+    'tipo': 'HARDWARE',
     'equipoId': 12,
     'reportadaPorId': 9,
     'atendidaPorId': null,
@@ -51,7 +53,7 @@ void main() {
 
   group('HttpIncidenciasDataSource.reportarIncidencia — HU-AL-06', () {
     test(
-      'POST multipart con Bearer, los 3 campos y el modelo devuelto',
+      'POST multipart con Bearer, los 4 campos y el modelo devuelto',
       () async {
         late http.Request capturada;
         final client = MockClient((request) async {
@@ -67,6 +69,7 @@ void main() {
           equipoId: 12,
           tipo: TipoProblema.hardware,
           descripcion: '  La pantalla parpadea  ',
+          idempotencyKey: 'clave-1',
         );
 
         // Petición.
@@ -79,19 +82,28 @@ void main() {
         );
         expect(capturada.headers['Content-Type'], contains('boundary='));
 
-        // Campos del formulario (FastAPI espera Form/File).
+        // Exactamente estos campos: nunca el id del alumno.
         final cuerpo = utf8.decode(capturada.bodyBytes);
-        expect(cuerpo, contains('name="equipoId"'));
-        expect(cuerpo, contains('name="titulo"'));
-        expect(cuerpo, contains('name="descripcion"'));
-        expect(cuerpo, contains('Hardware')); // el tipo viaja como titulo
-        expect(cuerpo, contains('La pantalla parpadea'));
+        expect(
+          {
+            for (final m in RegExp(
+              r'name="(\w+)"\r\n\r\n(.*?)\r\n',
+            ).allMatches(cuerpo))
+              m[1]: m[2],
+          },
+          {
+            'equipoId': '12',
+            'tipo': 'HARDWARE',
+            'descripcion': 'La pantalla parpadea',
+            'idempotencyKey': 'clave-1',
+          },
+        );
         // La descripción se recorta antes de enviarse.
         expect(cuerpo.contains('La pantalla parpadea  '), isFalse);
 
         // Modelo.
         expect(model.id, 42);
-        expect(model.folio, 'INC-000042');
+        expect(model.folio, 'INC-2026-0042');
         expect(model.equipoId, 12);
         expect(model.alumnoId, 9);
         expect(model.tipo, TipoProblema.hardware);
@@ -118,6 +130,7 @@ void main() {
           equipoId: 12,
           tipo: TipoProblema.hardware,
           descripcion: 'falla',
+          idempotencyKey: 'clave-1',
         ),
         throwsA(isA<AuthException>()),
       );
@@ -137,6 +150,7 @@ void main() {
             equipoId: 12,
             tipo: TipoProblema.hardware,
             descripcion: 'falla',
+            idempotencyKey: 'clave-1',
           ),
           throwsA(
             isA<ValidationException>().having(
@@ -157,6 +171,7 @@ void main() {
           equipoId: 12,
           tipo: TipoProblema.hardware,
           descripcion: 'falla',
+          idempotencyKey: 'clave-1',
         ),
         throwsA(isA<AuthException>()),
       );
@@ -170,6 +185,7 @@ void main() {
           equipoId: 12,
           tipo: TipoProblema.hardware,
           descripcion: 'falla',
+          idempotencyKey: 'clave-1',
         ),
         throwsA(isA<ForbiddenException>()),
       );
@@ -183,6 +199,7 @@ void main() {
           equipoId: 999,
           tipo: TipoProblema.hardware,
           descripcion: 'falla',
+          idempotencyKey: 'clave-1',
         ),
         throwsA(
           isA<NotFoundException>().having(
@@ -202,6 +219,7 @@ void main() {
           equipoId: 12,
           tipo: TipoProblema.hardware,
           descripcion: 'falla',
+          idempotencyKey: 'clave-1',
         ),
         throwsA(
           isA<NotFoundException>().having(
@@ -223,6 +241,7 @@ void main() {
             equipoId: 12,
             tipo: TipoProblema.hardware,
             descripcion: 'falla',
+            idempotencyKey: 'clave-1',
           ),
           throwsA(
             isA<ServerException>().having(
@@ -248,6 +267,7 @@ void main() {
             equipoId: 12,
             tipo: TipoProblema.hardware,
             descripcion: 'x',
+            idempotencyKey: 'clave-1',
           ),
           throwsA(isA<ValidationException>()),
         );
@@ -269,6 +289,7 @@ void main() {
             equipoId: 12,
             tipo: TipoProblema.hardware,
             descripcion: '',
+            idempotencyKey: 'clave-1',
           ),
           throwsA(
             isA<ValidationException>().having(
@@ -289,6 +310,7 @@ void main() {
           equipoId: 12,
           tipo: TipoProblema.hardware,
           descripcion: 'falla',
+          idempotencyKey: 'clave-1',
         ),
         throwsA(isA<ServerException>()),
       );
@@ -304,6 +326,7 @@ void main() {
           equipoId: 12,
           tipo: TipoProblema.hardware,
           descripcion: 'falla',
+          idempotencyKey: 'clave-1',
         ),
         throwsA(isA<NetworkException>()),
       );
@@ -319,6 +342,7 @@ void main() {
           equipoId: 12,
           tipo: TipoProblema.hardware,
           descripcion: 'falla',
+          idempotencyKey: 'clave-1',
         ),
         throwsA(isA<NetworkException>()),
       );
@@ -334,6 +358,7 @@ void main() {
           equipoId: 12,
           tipo: TipoProblema.hardware,
           descripcion: 'falla',
+          idempotencyKey: 'clave-1',
         ),
         throwsA(isA<ServerException>()),
       );
@@ -349,10 +374,57 @@ void main() {
             equipoId: 12,
             tipo: TipoProblema.hardware,
             descripcion: 'falla',
+            idempotencyKey: 'clave-1',
           ),
           throwsA(isA<ServerException>()),
         );
       },
     );
+
+    for (final campo in ['folio', 'tipo', 'estado', 'creadaEn']) {
+      test('respuesta sin "$campo" produce ServerException', () async {
+        final client = respondiendo(200, body: cuerpoIncident()..remove(campo));
+
+        await expectLater(
+          datasource(client).reportarIncidencia(
+            equipoId: 12,
+            tipo: TipoProblema.hardware,
+            descripcion: 'falla',
+            idempotencyKey: 'clave-1',
+          ),
+          throwsA(isA<ServerException>()),
+        );
+      });
+    }
+
+    for (final (tipo, valor) in [
+      (TipoProblema.hardware, 'HARDWARE'),
+      (TipoProblema.software, 'SOFTWARE'),
+      (TipoProblema.red, 'RED'),
+      (TipoProblema.perifericos, 'PERIFERICOS'),
+      (TipoProblema.otro, 'OTRO'),
+    ]) {
+      test('envía y lee el tipo $valor', () async {
+        late String cuerpo;
+        final client = MockClient((request) async {
+          cuerpo = utf8.decode(request.bodyBytes);
+          return http.Response(
+            jsonEncode(cuerpoIncident()..['tipo'] = valor),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+
+        final model = await datasource(client).reportarIncidencia(
+          equipoId: 12,
+          tipo: tipo,
+          descripcion: 'falla',
+          idempotencyKey: 'clave-1',
+        );
+
+        expect(cuerpo, contains('name="tipo"\r\n\r\n$valor\r\n'));
+        expect(model.tipo, tipo);
+      });
+    }
   });
 }

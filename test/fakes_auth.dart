@@ -11,6 +11,10 @@ import 'package:scei_qr/dominio/sesion.dart';
 import 'package:scei_qr/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:scei_qr/features/auth/data/models/auth_response_model.dart';
 import 'package:scei_qr/features/auth/domain/repositories/auth_repository.dart';
+import 'package:scei_qr/features/auth/domain/usecases/cerrar_sesion_usecase.dart';
+import 'package:scei_qr/features/auth/domain/usecases/login_usecase.dart';
+import 'package:scei_qr/features/auth/domain/usecases/restore_session_usecase.dart';
+import 'package:scei_qr/features/auth/presentation/providers/auth_provider.dart';
 
 /// Sesión de ejemplo futura (vigente).
 Sesion sesionDePrueba({
@@ -178,4 +182,18 @@ AuthResponseModel respuestaLogin({
     fullName: 'Lucía Fernández',
     rol: rol,
   );
+}
+
+/// AuthProvider con la sesión de [rol] ya iniciada.
+Future<AuthProvider> authConSesion({Rol rol = Rol.alumno}) async {
+  final repo = FakeAuthRepository(
+    alLogin: (_, _) async => sesionDePrueba(rol: rol),
+  );
+  final provider = AuthProvider(
+    loginUseCase: LoginUseCase(repo),
+    restoreSessionUseCase: RestoreSessionUseCase(repo),
+    cerrarSesionUseCase: CerrarSesionUseCase(repo),
+  );
+  await provider.login('alumno1', 'Password123!');
+  return provider;
 }
