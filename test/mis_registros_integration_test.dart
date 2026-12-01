@@ -202,21 +202,28 @@ void main() {
       }
     }
 
-    test('cada alumno recibe solo los registros de su token', () async {
-      final api = _Api({
-        'jwt-9': [_uso(1)],
-        'jwt-10': [_uso(2, alumnoId: 10)],
-      });
+    // El filtrado por alumno lo hace el servidor y se prueba contra el endpoint
+    // real en scei_qr_api (tests/test_mis_registros_paginado.py).
+    test('cada página se pide con el token de la sesión y sin elegir '
+        'alumno', () async {
+      final api = _Api({});
 
-      final nueve = await api.repo().obtenerMisRegistros(
-        cantidad: 20,
+      for (final token in ['jwt-9', 'jwt-10']) {
+        final repo = api.repo(token: token);
+        await repo.obtenerMisRegistros(cantidad: 20);
+        await repo.obtenerMisRegistros(cantidad: 20, antesDeId: 5);
+      }
+
+      expect(
+        [for (final p in api.peticiones) p.headers['Authorization']],
+        ['Bearer jwt-9', 'Bearer jwt-9', 'Bearer jwt-10', 'Bearer jwt-10'],
       );
-      final diez = await api
-          .repo(token: 'jwt-10')
-          .obtenerMisRegistros(cantidad: 20);
-
-      expect(nueve.registros.single.alumnoId, 9);
-      expect(diez.registros.single.alumnoId, 10);
+      expect(
+        [for (final p in api.peticiones) p.url.query],
+        [
+          for (var i = 0; i < 2; i++) ...['limit=20', 'limit=20&antesDeId=5'],
+        ],
+      );
     });
 
     test('sin red lanza NetworkException', () async {
