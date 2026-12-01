@@ -17,6 +17,7 @@ import 'package:scei_qr/features/usos/data/datasources/http_usos_data_source.dar
 import 'package:scei_qr/features/usos/data/repositories/usos_repository_impl.dart';
 import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
 import 'package:scei_qr/features/usos/domain/usecases/obtener_mis_registros_usecase.dart';
+import 'package:scei_qr/features/usos/presentation/providers/mis_registros_provider.dart';
 import 'package:scei_qr/features/usos/presentation/screens/mis_registros_screen.dart';
 import 'package:scei_qr/features/usos/presentation/widgets/uso_activo_card.dart';
 
@@ -117,7 +118,7 @@ final _lista = find.descendant(
 
 void main() {
   group('Repositorio de mis registros — HU-AL-05', () {
-    test('pide un registro de más para saber si hay otra página', () async {
+    test('pide páginas de 20 hasta recibir una incompleta', () async {
       final api = _Api({'jwt-9': _usos(41)});
 
       final primera = await api.repo().obtenerMisRegistros(
@@ -131,7 +132,7 @@ void main() {
 
       expect(
         api.peticiones.first.url.toString(),
-        'http://localhost:3000/api/v1/usos/mis-registros?limit=21&offset=0',
+        'http://localhost:3000/api/v1/usos/mis-registros?limit=20&offset=0',
       );
       expect(primera.registros, hasLength(20));
       expect(primera.registros.first.id, 41);
@@ -140,23 +141,29 @@ void main() {
       expect(ultima.hayMas, isFalse);
     });
 
-    test('exactamente una página completa no anuncia otra', () async {
-      final pagina = await _Api({
-        'jwt-9': _usos(20),
-      }).repo().obtenerMisRegistros(desde: 0, cantidad: 20);
+    for (final pagina in [true, false]) {
+      for (final total in [0, 1, 19, 20, 21, 22, 40, 41, 50]) {
+        test('con $total registros y una API '
+            '${pagina ? 'con' : 'sin'} paginación los muestra todos', () async {
+          final api = _Api({'jwt-9': _usos(total)}, pagina: pagina);
+          final provider = MisRegistrosProvider(
+            obtenerMisRegistrosUseCase: ObtenerMisRegistrosUseCase(api.repo()),
+          );
 
-      expect(pagina.registros, hasLength(20));
-      expect(pagina.hayMas, isFalse);
-    });
+          await provider.cargar();
+          while (provider.hayMas) {
+            await provider.cargarMas();
+          }
 
-    test('con una API sin paginación muestra todo en un bloque', () async {
-      final pagina = await _Api({
-        'jwt-9': _usos(50),
-      }, pagina: false).repo().obtenerMisRegistros(desde: 0, cantidad: 20);
-
-      expect(pagina.registros, hasLength(50));
-      expect(pagina.hayMas, isFalse);
-    });
+          expect(
+            [for (final uso in provider.registros) uso.id],
+            [for (var id = total; id > 0; id--) id],
+          );
+          // Sin paginación basta una petición, o dos si llegan justo 20.
+          expect(api.peticiones.length, lessThanOrEqualTo(pagina ? 4 : 2));
+        });
+      }
+    }
 
     test('cada alumno recibe solo los registros de su token', () async {
       final api = _Api({

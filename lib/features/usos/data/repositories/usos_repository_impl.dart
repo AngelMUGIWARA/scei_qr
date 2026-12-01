@@ -43,18 +43,18 @@ class UsosRepositoryImpl implements UsosRepository {
     required int desde,
     required int cantidad,
   }) async {
-    // El registro de más solo indica si existe una página siguiente.
-    final limite = cantidad + 1;
     final modelos = await remote.misRegistrosPaginados(
-      limit: limite,
+      limit: cantidad,
       offset: desde,
     );
-    // Una API sin paginación ignora los parámetros y responde con todo.
-    final completa = modelos.length > limite;
-    final pagina = completa ? modelos.skip(desde) : modelos.take(cantidad);
+    // Una API sin paginación ignora los parámetros y responde con todo. Si lo
+    // recibido mide justo una página no se distingue, pero ya está completo.
+    final completa = modelos.length > cantidad;
+    final pagina = completa ? modelos.skip(desde) : modelos;
     return PaginaUsos(
       registros: [for (final modelo in pagina) modelo.toEntity()],
-      hayMas: !completa && modelos.length > cantidad,
+      // Una página llena puede tener siguiente; si no, la próxima llega vacía.
+      hayMas: modelos.length == cantidad,
     );
   }
 }
