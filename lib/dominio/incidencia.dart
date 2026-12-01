@@ -79,6 +79,7 @@ class Incidencia {
     required this.fechaReporte,
     this.equipoIdentificador,
     this.equipoUbicacion,
+    this.tieneFoto = false,
   });
 
   final int id;
@@ -100,4 +101,7 @@ class Incidencia {
   // Datos del equipo embebidos para mostrar en confirmación.
   final String? equipoIdentificador;
   final String? equipoUbicacion;
+
+  /// HU-AL-08: la imagen se pide aparte, con la sesión.
+  final bool tieneFoto;
 }

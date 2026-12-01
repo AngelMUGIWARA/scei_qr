@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import '../../../../dominio/foto_adjunta.dart';
 import '../models/incidencia_model.dart';
 import '../../../../dominio/incidencia.dart';
 
@@ -9,5 +12,9 @@ abstract class IncidenciasRemoteDataSource {
     required TipoProblema tipo,
     required String descripcion,
     required String idempotencyKey,
+    FotoAdjunta? foto,
   });
+
+  /// HU-AL-08: `GET /incidencias/{id}/foto`.
+  Future<Uint8List> obtenerFoto(int incidenciaId);
 }

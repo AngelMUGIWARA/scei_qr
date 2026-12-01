@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../../../dominio/incidencia.dart';
 import '../../../../dominio/nueva_incidencia.dart';
 import '../../domain/repositories/incidencias_repository.dart';
@@ -15,7 +17,12 @@ class IncidenciasRepositoryImpl implements IncidenciasRepository {
       tipo: datos.tipo!,
       descripcion: datos.descripcion,
       idempotencyKey: datos.idempotencyKey,
+      foto: datos.foto,
     );
     return model.toEntity();
   }
+
+  @override
+  Future<Uint8List> obtenerFoto(int incidenciaId) =>
+      _remote.obtenerFoto(incidenciaId);
 }

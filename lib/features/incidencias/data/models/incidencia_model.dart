@@ -38,6 +38,7 @@ class IncidenciaModel {
     required this.fechaReporte,
     this.equipoIdentificador,
     this.equipoUbicacion,
+    this.tieneFoto = false,
   });
 
   final int id;
@@ -50,11 +51,13 @@ class IncidenciaModel {
   final DateTime fechaReporte;
   final String? equipoIdentificador;
   final String? equipoUbicacion;
+  final bool tieneFoto;
 
   factory IncidenciaModel.fromJson(Map<String, dynamic> json) {
     final rawId = json['id'];
     final rawFolio = json['folio'];
     final rawTipo = json['tipo'];
+    final rawFoto = json['fotoUrl'];
     final rawEquipoId = json['equipoId'];
     final rawAlumnoId = json['reportadaPorId'];
     final rawDescripcion = json['descripcion'];
@@ -95,6 +98,7 @@ class IncidenciaModel {
       fechaReporte: DateTime.parse(rawFecha),
       equipoIdentificador: equipoIdentificador,
       equipoUbicacion: equipoUbicacion,
+      tieneFoto: rawFoto is String && rawFoto.isNotEmpty,
     );
   }
 
@@ -109,5 +113,6 @@ class IncidenciaModel {
     fechaReporte: fechaReporte,
     equipoIdentificador: equipoIdentificador,
     equipoUbicacion: equipoUbicacion,
+    tieneFoto: tieneFoto,
   );
 }

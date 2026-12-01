@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- HU-AL-02: permiso requerido por mobile_scanner para el escaneo QR. -->
+    <!-- HU-AL-02: escaneo QR con mobile_scanner. HU-AL-08: foto del reporte. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />

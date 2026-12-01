@@ -1,10 +1,15 @@
 // Fakes compartidos de las pruebas de incidencias (HU-AL-06).
 // Este archivo no termina en _test.dart: no se ejecuta como prueba.
 
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:scei_qr/dominio/equipo.dart';
+import 'package:scei_qr/dominio/foto_adjunta.dart';
 import 'package:scei_qr/dominio/incidencia.dart';
 import 'package:scei_qr/dominio/nueva_incidencia.dart';
 import 'package:scei_qr/features/incidencias/domain/repositories/incidencias_repository.dart';
+import 'package:scei_qr/features/incidencias/domain/selector_foto.dart';
 
 /// Equipo de ejemplo para las pruebas de reporte (ya identificado).
 const Equipo equipoDePrueba = Equipo(
@@ -22,6 +27,7 @@ Incidencia incidenciaDePrueba({
   TipoProblema tipo = TipoProblema.hardware,
   String descripcion = 'La pantalla parpadea',
   DateTime? fecha,
+  bool tieneFoto = false,
 }) => Incidencia(
   id: id,
   folio: 'INC-2026-${id.toString().padLeft(4, '0')}',
@@ -33,6 +39,7 @@ Incidencia incidenciaDePrueba({
   fechaReporte: fecha ?? DateTime.utc(2026, 11, 25, 10, 30),
   equipoIdentificador: equipoDePrueba.identificador,
   equipoUbicacion: equipoDePrueba.ubicacion,
+  tieneFoto: tieneFoto,
 );
 
 /// Repositorio falso: registra cada envío y puede fallar a pedido.
@@ -54,6 +61,19 @@ class FakeIncidenciasRepository implements IncidenciasRepository {
   /// Claves de idempotencia recibidas, en orden.
   final List<String> claves = [];
 
+  /// HU-AL-08: foto que devuelve [obtenerFoto], o el error si existe.
+  Uint8List foto = pngDePrueba;
+  Object? errorFoto;
+  final List<int> fotosPedidas = [];
+
+  @override
+  Future<Uint8List> obtenerFoto(int incidenciaId) async {
+    fotosPedidas.add(incidenciaId);
+    final fallo = errorFoto;
+    if (fallo != null) throw fallo;
+    return foto;
+  }
+
   @override
   Future<Incidencia> reportarIncidencia(NuevaIncidencia datos) async {
     llamadas++;
@@ -63,4 +83,34 @@ class FakeIncidenciasRepository implements IncidenciasRepository {
     if (fallo != null) throw fallo;
     return incidencia ?? incidenciaDePrueba();
   }
+}
+
+/// PNG real de 1x1, que Flutter puede decodificar.
+final Uint8List pngDePrueba = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+);
+
+/// Cámara y galería simuladas.
+class FakeSelectorFoto implements SelectorFoto {
+  FakeSelectorFoto({this.foto, this.perdida, this.error});
+
+  FotoAdjunta? foto;
+  FotoAdjunta? perdida;
+  Object? error;
+  final List<OrigenFoto> origenes = [];
+  int ajustesAbiertos = 0;
+
+  @override
+  Future<FotoAdjunta?> obtener(OrigenFoto origen) async {
+    origenes.add(origen);
+    final fallo = error;
+    if (fallo != null) throw fallo;
+    return foto;
+  }
+
+  @override
+  Future<FotoAdjunta?> recuperar() async => perdida;
+
+  @override
+  Future<void> abrirAjustes() async => ajustesAbiertos++;
 }
