@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
+import 'core/config/ambiente.dart';
 import 'core/config/app_config.dart';
+import 'core/logger_seguro.dart';
 import 'core/storage/secure_storage_service.dart';
 import 'features/alumnos/data/datasources/http_alumnos_data_source.dart';
 import 'features/alumnos/data/repositories/alumnos_repository_impl.dart';
@@ -17,6 +19,7 @@ import 'features/auth/presentation/providers/auth_provider.dart';
 import 'features/auth/presentation/screens/home_screen.dart';
 import 'features/auth/presentation/screens/login_screen.dart';
 import 'features/auth/presentation/screens/splash_screen.dart';
+import 'features/auth/presentation/sesion_de_alumno.dart';
 import 'features/equipos/data/datasources/http_equipos_data_source.dart';
 import 'features/equipos/data/repositories/equipos_repository_impl.dart';
 import 'features/equipos/domain/repositories/equipos_repository.dart';
@@ -24,14 +27,25 @@ import 'features/incidencias/data/datasources/http_incidencias_data_source.dart'
 import 'features/incidencias/data/repositories/incidencias_repository_impl.dart';
 import 'features/incidencias/domain/repositories/incidencias_repository.dart';
 import 'features/usos/data/datasources/http_usos_data_source.dart';
+import 'features/usos/data/datasources/local/cola_usos_local_data_source.dart';
+import 'features/usos/data/repositories/cola_usos_pendientes_repository_impl.dart';
 import 'features/usos/data/repositories/usos_repository_impl.dart';
+import 'features/usos/domain/repositories/cola_usos_pendientes_repository.dart';
 import 'features/usos/domain/repositories/usos_repository.dart';
+import 'features/usos/domain/usecases/sincronizar_usos_pendientes_usecase.dart';
+import 'features/usos/presentation/providers/sincronizacion_usos_provider.dart';
 import 'features/usuarios/data/datasources/http_usuarios_data_source.dart';
 import 'features/usuarios/data/repositories/usuarios_repository_impl.dart';
 import 'features/usuarios/domain/repositories/usuarios_repository.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Issue #35: resuelve el ambiente y la URL base (falla aquí si son
+  // inválidos) y deja una sola línea de arranque.
+  LoggerSeguro().info(
+    'Ambiente: ${Ambiente.actual.nombre} · API: ${AppConfig.apiBaseUrl}',
+  );
 
   // Ensamblado de dependencias.
   final storage = SecureStorageService();
@@ -90,6 +104,11 @@ void main() {
     ),
   );
 
+  // HU-AL-03: cola local para registros sin conexión.
+  final colaUsosPendientes = ColaUsosPendientesRepositoryImpl(
+    SharedPreferencesColaUsosLocalDataSource(),
+  );
+
   runApp(
     SceiQrApp(
       authRepository: authRepository,
@@ -98,6 +117,7 @@ void main() {
       alumnosRepository: alumnosRepository,
       usosRepository: usosRepository,
       incidenciasRepository: incidenciasRepository,
+      colaUsosPendientes: colaUsosPendientes,
     ),
   );
 }
@@ -111,6 +131,8 @@ class SceiQrApp extends StatelessWidget {
     required this.alumnosRepository,
     required this.usosRepository,
     required this.incidenciasRepository,
+    required this.colaUsosPendientes,
+    this.ambiente,
   });
 
   final AuthRepository authRepository;
@@ -119,9 +141,15 @@ class SceiQrApp extends StatelessWidget {
   final AlumnosRepository alumnosRepository;
   final UsosRepository usosRepository;
   final IncidenciasRepository incidenciasRepository;
+  final ColaUsosPendientesRepository colaUsosPendientes;
+
+  /// Ambiente para el banner; por defecto [Ambiente.actual].
+  final Ambiente? ambiente;
 
   @override
   Widget build(BuildContext context) {
+    final ambienteApp = ambiente ?? Ambiente.actual;
+
     return MultiProvider(
       providers: [
         Provider<AuthRepository>.value(value: authRepository),
@@ -130,6 +158,9 @@ class SceiQrApp extends StatelessWidget {
         Provider<AlumnosRepository>.value(value: alumnosRepository),
         Provider<UsosRepository>.value(value: usosRepository),
         Provider<IncidenciasRepository>.value(value: incidenciasRepository),
+        Provider<ColaUsosPendientesRepository>.value(
+          value: colaUsosPendientes,
+        ),
         ChangeNotifierProvider<AuthProvider>(
           create: (_) => AuthProvider(
             loginUseCase: LoginUseCase(authRepository),
@@ -137,10 +168,42 @@ class SceiQrApp extends StatelessWidget {
             cerrarSesionUseCase: CerrarSesionUseCase(authRepository),
           ),
         ),
+        // HU-AL-03: reenvía los pendientes del alumno con sesión iniciada.
+        ChangeNotifierProxyProvider<AuthProvider, SincronizacionUsosProvider>(
+          lazy: false,
+          create: (context) => SincronizacionUsosProvider(
+            sincronizarUseCase: SincronizarUsosPendientesUseCase(
+              usosRepository,
+              colaUsosPendientes,
+              sesionDeAlumno(context.read<AuthProvider>()),
+            ),
+            cola: colaUsosPendientes,
+          )..iniciar(),
+          update: (_, auth, sincronizacion) {
+            // Fuera del build: cambiarAlumno notifica a sus oyentes.
+            Future.microtask(
+              () => sincronizacion!.cambiarAlumno(
+                sesionDeAlumno(auth)()?.usuarioId,
+              ),
+            );
+            return sincronizacion!;
+          },
+        ),
       ],
       child: MaterialApp(
         title: 'SCEI QR',
         debugShowCheckedModeBanner: false,
+        // Issue #35: banner "DEV" solo en ambientes con mostrarBanner.
+        builder: ambienteApp.mostrarBanner
+            ? (context, child) => Banner(
+                message: ambienteApp.textoBanner,
+                location: BannerLocation.topEnd,
+                color: ambienteApp.color,
+                textDirection: TextDirection.ltr,
+                layoutDirection: TextDirection.ltr,
+                child: child ?? const SizedBox.shrink(),
+              )
+            : null,
         theme: ThemeData(
           colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
           useMaterial3: true,

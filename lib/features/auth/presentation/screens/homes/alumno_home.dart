@@ -4,16 +4,17 @@ import 'package:provider/provider.dart';
 import '../../../../../dominio/permiso.dart';
 import '../../../../../dominio/regla_acceso.dart';
 import '../../../../../dominio/sesion.dart';
+import '../../../../../presentacion/acceso/ruta_protegida.dart';
 import '../../../../escaneo/presentation/screens/escanear_qr_screen.dart';
+import '../../../../usos/presentation/screens/mis_registros_screen.dart';
+import '../../../../usos/presentation/widgets/usos_pendientes_card.dart';
 import '../../../../usos/presentation/widgets/uso_activo_card.dart';
 import '../../providers/auth_provider.dart';
 import '../../rol_ui.dart';
 import 'boton_cerrar_sesion.dart';
 
-/// Pantalla principal del **Alumno** (placeholder de la Iteración 1).
-///
-/// Muestra la sesión activa y deja visibles las funciones que llegarán en
-/// las HU-AL-03 a HU-AL-07 (HU-AL-02 ya está implementada).
+/// Pantalla principal del **Alumno**: sesión activa, uso en curso y acceso a
+/// las funciones del rol.
 class AlumnoHome extends StatelessWidget {
   const AlumnoHome({super.key});
 
@@ -42,11 +43,13 @@ class AlumnoHome extends StatelessWidget {
               subtitle: Text('${session.rol.etiqueta} · ${session.username}'),
             ),
           ),
+          // HU-AL-03: registros sin conexión y su reintento.
+          const UsosPendientesCard(),
           // HU-AL-04: uso activo con el botón "Finalizar uso".
           const UsoActivoCard(),
           const SizedBox(height: 8),
           const Text(
-            'Próximamente (Iteración 2):',
+            '¿Qué quieres hacer?',
             style: TextStyle(fontWeight: FontWeight.bold),
           ),
           // HU-AL-02: escaneo del QR del equipo.
@@ -68,10 +71,25 @@ class AlumnoHome extends StatelessWidget {
               MaterialPageRoute<void>(builder: (_) => const EscanearQrScreen()),
             ),
           ),
-          const ListTile(
-            leading: Icon(Icons.history),
-            title: Text('Consultar mis registros'),
-            subtitle: Text('HU-AL-05'),
+          // HU-AL-05: historial de uso.
+          ListTile(
+            key: const Key('alumno_mis_registros'),
+            leading: const Icon(Icons.history),
+            title: const Text('Consultar mis registros'),
+            subtitle: const Text('Equipos que has utilizado'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (context) {
+                  final sesion = context.watch<AuthProvider>().session;
+                  return RutaProtegida(
+                    sesion: sesion,
+                    permiso: Permiso.consultarMisRegistros,
+                    // Otra cuenta nunca reutiliza los registros cargados.
+                    child: MisRegistrosScreen(key: ValueKey(sesion?.usuarioId)),
+                  );
+                },
+              ),
+            ),
           ),
           // HU-AL-06: reporte de incidencia del equipo. Se muestra solo
           // con el permiso correspondiente, como el resto del menú.

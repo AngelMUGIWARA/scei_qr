@@ -2,33 +2,44 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../dominio/equipo.dart';
+import '../../../auth/presentation/sesion_de_alumno.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../usos/domain/repositories/cola_usos_pendientes_repository.dart';
 import '../../../usos/domain/repositories/usos_repository.dart';
-import '../../../usos/domain/usecases/iniciar_uso_usecase.dart';
+import '../../../usos/domain/usecases/registrar_uso_usecase.dart';
 import '../providers/registrar_uso_provider.dart';
+import '../providers/sincronizacion_usos_provider.dart';
 
 class ConfirmarUsoScreen extends StatelessWidget {
   const ConfirmarUsoScreen({
     super.key,
     required this.equipo,
     required this.qrToken,
-    this.iniciarUsoUseCase,
+    this.registrarUsoUseCase,
   });
 
   final Equipo equipo;
   final String qrToken;
-  final IniciarUsoUseCase? iniciarUsoUseCase;
+  final RegistrarUsoUseCase? registrarUsoUseCase;
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (context) {
         final useCase =
-            iniciarUsoUseCase ??
-            IniciarUsoUseCase(context.read<UsosRepository>());
+            registrarUsoUseCase ??
+            RegistrarUsoUseCase(
+              context.read<UsosRepository>(),
+              context.read<ColaUsosPendientesRepository>(),
+              sesionDeAlumno(context.read<AuthProvider>()),
+            );
+        final sincronizacion = context.read<SincronizacionUsosProvider?>();
         return RegistrarUsoProvider(
-          iniciarUsoUseCase: useCase,
+          registrarUsoUseCase: useCase,
           equipo: equipo,
           qrToken: qrToken,
+          alCambiarCola: sincronizacion?.colaCambiada,
+          resultados: sincronizacion?.resultados,
         );
       },
       child: const _ConfirmarUsoBody(),
@@ -43,9 +54,14 @@ class _ConfirmarUsoBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<RegistrarUsoProvider>();
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Confirmar uso')),
-      body: _contenido(context, provider),
+    return PopScope<Object?>(
+      onPopInvokedWithResult: (salio, _) {
+        if (salio) provider.avisoVisto();
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Confirmar uso')),
+        body: _contenido(context, provider),
+      ),
     );
   }
 
@@ -78,6 +94,14 @@ class _ConfirmarUsoBody extends StatelessWidget {
           equipo: provider.equipo,
           inicio: provider.uso?.inicio,
           onListo: () => Navigator.of(context).pop(),
+        );
+
+      case RegistroUsoStatus.pendiente:
+        return _Pendiente(
+          key: const Key('confirmar_uso_pendiente'),
+          equipo: provider.equipo,
+          onReintentar: provider.reintentar,
+          onEntendido: () => Navigator.of(context).pop(),
         );
 
       case RegistroUsoStatus.error:
@@ -187,6 +211,63 @@ class _Registrado extends StatelessWidget {
               onPressed: onListo,
               icon: const Icon(Icons.done),
               label: const Text('Listo'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Pendiente extends StatelessWidget {
+  const _Pendiente({
+    super.key,
+    required this.equipo,
+    required this.onReintentar,
+    required this.onEntendido,
+  });
+
+  final Equipo equipo;
+  final Future<void> Function() onReintentar;
+  final VoidCallback onEntendido;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.cloud_off, color: colorScheme.tertiary, size: 72),
+            const SizedBox(height: 16),
+            Text(
+              'Uso pendiente de sincronizar',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 16),
+            _TarjetaEquipo(equipo: equipo),
+            const SizedBox(height: 16),
+            Text(
+              'No hay conexión. Guardamos tu registro en este dispositivo y '
+              'se enviará automáticamente cuando recuperes internet.',
+              key: const Key('confirmar_uso_pendiente_mensaje'),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              key: const Key('confirmar_uso_pendiente_reintentar'),
+              onPressed: () => onReintentar(),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Reintentar'),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              key: const Key('confirmar_uso_pendiente_listo'),
+              onPressed: onEntendido,
+              child: const Text('Entendido'),
             ),
           ],
         ),

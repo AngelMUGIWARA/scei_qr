@@ -6,7 +6,7 @@ import '../../../../dominio/equipo.dart';
 import '../../../equipos/domain/repositories/equipos_repository.dart';
 import '../../../equipos/domain/usecases/validar_qr_usecase.dart';
 import '../../../incidencias/presentation/screens/reportar_incidencia_screen.dart';
-import '../../../usos/domain/usecases/iniciar_uso_usecase.dart';
+import '../../../usos/domain/usecases/registrar_uso_usecase.dart';
 import '../../../usos/presentation/screens/confirmar_uso_screen.dart';
 import '../../data/permiso_camara_handler.dart';
 import '../../domain/permiso_camara.dart';
@@ -31,14 +31,14 @@ class EscanearQrScreen extends StatelessWidget {
   const EscanearQrScreen({
     super.key,
     this.validarQrUseCase,
-    this.iniciarUsoUseCase,
+    this.registrarUsoUseCase,
     this.permisoCamara,
     this.camaraBuilder,
     this.modoReporte = false,
   });
 
   final ValidarQrUseCase? validarQrUseCase;
-  final IniciarUsoUseCase? iniciarUsoUseCase;
+  final RegistrarUsoUseCase? registrarUsoUseCase;
   final PermisoCamara? permisoCamara;
 
   /// Reemplaza la cámara real (tests / preview).
@@ -62,7 +62,7 @@ class EscanearQrScreen extends StatelessWidget {
       },
       child: _EscanearQrBody(
         camaraBuilder: camaraBuilder,
-        iniciarUsoUseCase: iniciarUsoUseCase,
+        registrarUsoUseCase: registrarUsoUseCase,
         modoReporte: modoReporte,
       ),
     );
@@ -72,12 +72,12 @@ class EscanearQrScreen extends StatelessWidget {
 class _EscanearQrBody extends StatelessWidget {
   const _EscanearQrBody({
     this.camaraBuilder,
-    this.iniciarUsoUseCase,
+    this.registrarUsoUseCase,
     this.modoReporte = false,
   });
 
   final CamaraBuilder? camaraBuilder;
-  final IniciarUsoUseCase? iniciarUsoUseCase;
+  final RegistrarUsoUseCase? registrarUsoUseCase;
 
   /// `true` → al confirmar el equipo se navega a
   /// [ReportarIncidenciaScreen] en lugar de [ConfirmarUsoScreen] (HU-AL-06).
@@ -165,7 +165,7 @@ class _EscanearQrBody extends StatelessWidget {
                 builder: (_) => ConfirmarUsoScreen(
                   equipo: provider.equipo!,
                   qrToken: provider.qrToken!,
-                  iniciarUsoUseCase: iniciarUsoUseCase,
+                  registrarUsoUseCase: registrarUsoUseCase,
                 ),
               ),
             );
@@ -176,7 +176,10 @@ class _EscanearQrBody extends StatelessWidget {
         return _ErrorQr(
           key: const Key('escaneo_error_qr'),
           mensaje: provider.errorQr ?? 'El código QR no es válido.',
-          onReintentar: provider.reintentar,
+          onReintentar: provider.puedeRevalidar
+              ? provider.revalidar
+              : provider.reintentar,
+          onEscanearOtro: provider.puedeRevalidar ? provider.reintentar : null,
         );
     }
   }
@@ -411,10 +414,14 @@ class _ErrorQr extends StatelessWidget {
     super.key,
     required this.mensaje,
     required this.onReintentar,
+    this.onEscanearOtro,
   });
 
   final String mensaje;
   final VoidCallback onReintentar;
+
+  /// Solo sin conexión: el QR leído se conserva para reintentar (HU-AL-03).
+  final VoidCallback? onEscanearOtro;
 
   @override
   Widget build(BuildContext context) {
@@ -428,7 +435,7 @@ class _ErrorQr extends StatelessWidget {
             Icon(Icons.error_outline, size: 64, color: colorScheme.error),
             const SizedBox(height: 16),
             Text(
-              'Código QR no válido',
+              onEscanearOtro == null ? 'Código QR no válido' : 'Sin conexión',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
@@ -445,6 +452,14 @@ class _ErrorQr extends StatelessWidget {
               icon: const Icon(Icons.refresh),
               label: const Text('Reintentar'),
             ),
+            if (onEscanearOtro != null) ...[
+              const SizedBox(height: 8),
+              TextButton(
+                key: const Key('escaneo_error_escanear_otro'),
+                onPressed: onEscanearOtro,
+                child: const Text('Escanear otro'),
+              ),
+            ],
           ],
         ),
       ),

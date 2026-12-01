@@ -3,7 +3,9 @@
 
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart' show Banner, Key;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:scei_qr/core/config/ambiente.dart';
 import 'package:scei_qr/dominio/alta_alumno.dart';
 import 'package:scei_qr/dominio/alta_equipo.dart';
 import 'package:scei_qr/dominio/alta_tecnico.dart';
@@ -18,11 +20,14 @@ import 'package:scei_qr/dominio/uso.dart';
 import 'package:scei_qr/features/alumnos/domain/repositories/alumnos_repository.dart';
 import 'package:scei_qr/features/equipos/domain/repositories/equipos_repository.dart';
 import 'package:scei_qr/features/incidencias/domain/repositories/incidencias_repository.dart';
+import 'package:scei_qr/features/usos/domain/pagina_usos.dart';
 import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
+import 'package:scei_qr/features/usos/domain/uso_pendiente.dart';
 import 'package:scei_qr/features/usuarios/domain/repositories/usuarios_repository.dart';
 import 'package:scei_qr/main.dart';
 
 import 'fakes_auth.dart';
+import 'fakes_usos.dart';
 
 class _FakeEquiposRepository implements EquiposRepository {
   @override
@@ -106,6 +111,13 @@ class _FakeUsuariosRepository implements UsuariosRepository {
 }
 
 class _FakeUsosRepository implements UsosRepository {
+  // HU-AL-05: no se usa en estas pruebas.
+  @override
+  Future<PaginaUsos> obtenerMisRegistros({
+    required int cantidad,
+    int? antesDeId,
+  }) async => throw UnimplementedError();
+
   // HU-AL-04: no se usa en estas pruebas.
   @override
   Future<Uso?> obtenerUsoActivo() async => null;
@@ -114,7 +126,12 @@ class _FakeUsosRepository implements UsosRepository {
   Future<Uso> finalizarUso(int usoId) async => throw UnimplementedError();
 
   @override
-  Future<Uso> iniciarUso(String qrToken) async => throw UnimplementedError();
+  Future<Uso> iniciarUso(
+    String qrToken, {
+    required String accessToken,
+    String? idempotencyKey,
+  }) async =>
+      throw UnimplementedError();
 }
 
 class _FakeIncidenciasRepository implements IncidenciasRepository {
@@ -160,6 +177,7 @@ void main() {
         alumnosRepository: _FakeAlumnosRepository(),
         usosRepository: _FakeUsosRepository(),
         incidenciasRepository: _FakeIncidenciasRepository(),
+        colaUsosPendientes: FakeColaUsosPendientes(),
       ),
     );
 
@@ -173,5 +191,67 @@ void main() {
     expect(find.text('Iniciar sesión'), findsOneWidget);
     expect(find.text('Usuario'), findsOneWidget);
     expect(find.text('Contraseña'), findsOneWidget);
+  });
+
+  testWidgets('HU-AL-03: el alumno ve en su inicio solo su uso pendiente', (
+    tester,
+  ) async {
+    UsoPendiente pendiente(String equipo, int alumnoId) => UsoPendiente(
+      idempotencyKey: equipo,
+      alumnoId: alumnoId,
+      qrToken: 'qr',
+      equipoId: 1,
+      equipoIdentificador: equipo,
+      creadoEn: DateTime.utc(2026, 11, 24),
+    );
+
+    await tester.pumpWidget(
+      SceiQrApp(
+        authRepository: FakeAuthRepository(
+          alRestaurar: () async => sesionDePrueba(),
+        ),
+        usuariosRepository: _FakeUsuariosRepository(),
+        equiposRepository: _FakeEquiposRepository(),
+        alumnosRepository: _FakeAlumnosRepository(),
+        usosRepository: _FakeUsosRepository(),
+        incidenciasRepository: _FakeIncidenciasRepository(),
+        colaUsosPendientes: FakeColaUsosPendientes([
+          pendiente('PC-PROPIA', 1),
+          pendiente('PC-AJENA', 2),
+        ]),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('usos_pendientes_reintentar')), findsOneWidget);
+    expect(find.text('PC-PROPIA'), findsOneWidget);
+    expect(find.text('PC-AJENA'), findsNothing);
+  });
+
+  // Issue #35: el banner "DEV" solo aparece cuando el ambiente lo pide.
+  SceiQrApp app(Ambiente ambiente) => SceiQrApp(
+    authRepository: FakeAuthRepository(),
+    usuariosRepository: _FakeUsuariosRepository(),
+    equiposRepository: _FakeEquiposRepository(),
+    alumnosRepository: _FakeAlumnosRepository(),
+    usosRepository: _FakeUsosRepository(),
+    incidenciasRepository: _FakeIncidenciasRepository(),
+    colaUsosPendientes: FakeColaUsosPendientes(),
+    ambiente: ambiente,
+  );
+
+  testWidgets('en dev se muestra el banner "DEV"', (tester) async {
+    await tester.pumpWidget(app(Ambiente.dev));
+    await tester.pumpAndSettle();
+
+    final banner = tester.widget<Banner>(find.byType(Banner));
+    expect(banner.message, 'DEV');
+  });
+
+  testWidgets('en prod no hay banner', (tester) async {
+    await tester.pumpWidget(app(Ambiente.prod));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Banner), findsNothing);
   });
 }

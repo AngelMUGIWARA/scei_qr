@@ -8,6 +8,7 @@ import 'package:scei_qr/features/auth/domain/usecases/login_usecase.dart';
 import 'package:scei_qr/features/auth/domain/usecases/restore_session_usecase.dart';
 import 'package:scei_qr/features/auth/presentation/providers/auth_provider.dart';
 import 'package:scei_qr/features/auth/presentation/screens/homes/alumno_home.dart';
+import 'package:scei_qr/features/usos/domain/pagina_usos.dart';
 import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
 
 import 'fakes_auth.dart';
@@ -20,7 +21,17 @@ class _SinUsoActivoRepository implements UsosRepository {
   Future<Uso> finalizarUso(int usoId) async => throw UnimplementedError();
 
   @override
-  Future<Uso> iniciarUso(String qrToken) async => throw UnimplementedError();
+  Future<Uso> iniciarUso(
+    String qrToken, {
+    required String accessToken,
+    String? idempotencyKey,
+  }) async => throw UnimplementedError();
+
+  @override
+  Future<PaginaUsos> obtenerMisRegistros({
+    required int cantidad,
+    int? antesDeId,
+  }) async => throw UnimplementedError();
 }
 
 Future<AuthProvider> _providerDeRol(Rol rol) async {

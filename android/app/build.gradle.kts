@@ -1,11 +1,23 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Firma de release: los datos del keystore se leen de android/key.properties
+// (no versionado). Ver android/key.properties.example.
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties()
+if (keystorePropertiesFile.exists()) {
+    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+}
+val clavesFirmaRequeridas = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+
 android {
-    namespace = "com.example.scei_qr"
+    namespace = "mx.edu.utez.sceiqr"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -16,7 +28,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.scei_qr"
+        applicationId = "mx.edu.utez.sceiqr"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -29,13 +41,49 @@ android {
         versionName = flutter.versionName
     }
 
-    buildTypes {
-        release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                storeFile = keystoreProperties.getProperty("storeFile")?.let { rootProject.file(it) }
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
         }
     }
+
+    buildTypes {
+        release {
+            // Nunca se usa la llave de debug: si falta key.properties, la tarea
+            // verificarFirmaRelease detiene cualquier build de release.
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+}
+
+// Falla solo al ejecutar tareas de release (no al configurar, ni en debug/tests).
+val verificarFirmaRelease = tasks.register("verificarFirmaRelease") {
+    val archivo = keystorePropertiesFile
+    val existe = archivo.exists()
+    val faltantes = clavesFirmaRequeridas.filter { keystoreProperties.getProperty(it).isNullOrBlank() }
+    val storeFile = keystoreProperties.getProperty("storeFile")?.let { rootProject.file(it) }
+    doLast {
+        val ayuda = "Copia android/key.properties.example a android/key.properties y " +
+            "completa storeFile, storePassword, keyAlias y keyPassword con los datos de tu keystore."
+        if (!existe) {
+            throw GradleException("No se encontró ${archivo.path}. Es obligatorio para firmar el release.\n$ayuda")
+        }
+        if (faltantes.isNotEmpty()) {
+            throw GradleException("Faltan claves en ${archivo.path}: ${faltantes.joinToString()}.\n$ayuda")
+        }
+        if (storeFile == null || !storeFile.exists()) {
+            throw GradleException("No se encontró el keystore indicado en storeFile: ${storeFile?.path}.\n$ayuda")
+        }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    dependsOn(verificarFirmaRelease)
 }
 
 kotlin {

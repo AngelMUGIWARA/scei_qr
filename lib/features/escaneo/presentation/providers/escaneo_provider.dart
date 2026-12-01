@@ -39,6 +39,7 @@ class EscaneoProvider extends ChangeNotifier {
   Equipo? _equipo;
   String? _qrToken;
   String? _errorQr;
+  String? _tokenSinConexion;
   bool _procesando = false;
   bool _disposed = false;
 
@@ -48,10 +49,14 @@ class EscaneoProvider extends ChangeNotifier {
   String? get errorQr => _errorQr;
   bool get procesando => _procesando;
 
+  /// HU-AL-03: el QR ya se leyó pero faltó conexión para validarlo.
+  bool get puedeRevalidar => _tokenSinConexion != null;
+
   /// Inicia el flujo: verifica/solicita el permiso de cámara.
   Future<void> iniciar() async {
     _status = EscaneoStatus.solicitandoPermiso;
     _errorQr = null;
+    _tokenSinConexion = null;
     _equipo = null;
     _qrToken = null;
     _notificar();
@@ -81,9 +86,17 @@ class EscaneoProvider extends ChangeNotifier {
   void reintentar() {
     _status = EscaneoStatus.escaneando;
     _errorQr = null;
+    _tokenSinConexion = null;
     _equipo = null;
     _qrToken = null;
     _notificar();
+  }
+
+  /// HU-AL-03: reintenta validar el QR ya leído, sin volver a escanear.
+  Future<void> revalidar() async {
+    final token = _tokenSinConexion;
+    if (token == null || _procesando) return;
+    await _validar(token);
   }
 
   /// Procesa el QR leído por la cámara. Ignora lecturas duplicadas o
@@ -95,9 +108,14 @@ class EscaneoProvider extends ChangeNotifier {
     final token = valor.trim();
     if (token.isEmpty) return;
 
+    await _validar(token);
+  }
+
+  Future<void> _validar(String token) async {
     _procesando = true;
     _status = EscaneoStatus.validando;
     _errorQr = null;
+    _tokenSinConexion = null;
     _notificar();
 
     try {
@@ -108,6 +126,10 @@ class EscaneoProvider extends ChangeNotifier {
       // 404: QR no pertenece al sistema o equipo dado de baja. El mensaje
       // del backend cubre ambos casos y se muestra con opción de reintentar.
       _errorQr = error.message;
+      _status = EscaneoStatus.errorQr;
+    } on NetworkException catch (error) {
+      _errorQr = error.message;
+      _tokenSinConexion = token;
       _status = EscaneoStatus.errorQr;
     } on AppException catch (error) {
       _errorQr = error.message;

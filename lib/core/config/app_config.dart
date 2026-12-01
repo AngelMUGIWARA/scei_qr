@@ -1,11 +1,17 @@
+// CAPA: CORE — Configuración global de la app.
+
 import '../errors/app_exception.dart';
+import 'ambiente.dart';
 
 /// Configuración global de la app (arquitectura-login-sesion §3).
 ///
-/// El [apiBaseUrl] se inyecta en tiempo de compilación:
+/// La URL base sale del [Ambiente] elegido con
+/// `--dart-define=AMBIENTE=dev|prod` (ver README, sección "Ambientes").
+///
+/// Opcionalmente se puede sobrescribir en tiempo de compilación:
 ///   flutter run --dart-define=API_URL=http://10.0.2.2:3000/api/v1
 ///
-/// Por defecto apunta a localhost. En Android se llega al backend de la
+/// En dev apunta a localhost. En Android se llega al backend de la
 /// computadora ejecutando `dart run tool/setup_api_tunnel.dart` (adb reverse);
 /// en emulador iOS, escritorio y web, localhost funciona directamente.
 class AppConfig {
@@ -17,11 +23,25 @@ class AppConfig {
     '10.0.2.2',
   };
 
-  /// Base de la API (NestJS, global prefix `api/v1`).
-  static const String apiBaseUrl = String.fromEnvironment(
-    'API_URL',
-    defaultValue: 'http://localhost:3000/api/v1',
+  /// Sobrescritura opcional de la URL (`--dart-define=API_URL=...`).
+  static const String _apiUrlOverride = String.fromEnvironment('API_URL');
+
+  /// Base de la API (global prefix `api/v1`), resuelta y validada una sola
+  /// vez a partir de [Ambiente.actual] y de `API_URL`.
+  static final String apiBaseUrl = resolverApiBaseUrl(
+    Ambiente.actual,
+    override: _apiUrlOverride,
   );
+
+  /// Devuelve la URL base para [ambiente]; si [override] no está vacío,
+  /// tiene prioridad. Lanza [ConfigException] si la URL no es válida para
+  /// ese ambiente.
+  static String resolverApiBaseUrl(Ambiente ambiente, {String override = ''}) {
+    final limpio = override.trim();
+    final url = limpio.isEmpty ? ambiente.apiBase : limpio;
+    validateBaseUrl(url, ambiente: ambiente);
+    return url;
+  }
 
   /// Timeout de las peticiones HTTP.
   static const Duration requestTimeout = Duration(seconds: 15);
@@ -31,7 +51,8 @@ class AppConfig {
   /// - Acepta HTTPS para cualquier host válido.
   /// - Acepta HTTP únicamente para localhost, 127.0.0.1 y 10.0.2.2.
   /// - Rechaza HTTP remoto y cualquier otro protocolo.
-  static void validateBaseUrl(String baseUrl) {
+  /// - Si [ambiente] es prod, rechaza cualquier URL HTTP.
+  static void validateBaseUrl(String baseUrl, {Ambiente? ambiente}) {
     late final Uri uri;
 
     try {
@@ -67,6 +88,11 @@ class AppConfig {
     }
 
     if (scheme == 'http') {
+      if (ambiente != null && ambiente.esProd) {
+        throw const ConfigException(
+          'Configuración inválida. En producción la API debe usar HTTPS.',
+        );
+      }
       if (_allowedHttpHosts.contains(host)) {
         return;
       }

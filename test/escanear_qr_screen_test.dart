@@ -15,8 +15,11 @@ import 'package:scei_qr/features/escaneo/domain/permiso_camara.dart';
 import 'package:scei_qr/features/escaneo/presentation/screens/escanear_qr_screen.dart';
 import 'package:scei_qr/features/incidencias/domain/repositories/incidencias_repository.dart';
 import 'package:scei_qr/features/incidencias/presentation/screens/reportar_incidencia_screen.dart';
+import 'package:scei_qr/features/usos/domain/pagina_usos.dart';
 import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
-import 'package:scei_qr/features/usos/domain/usecases/iniciar_uso_usecase.dart';
+import 'package:scei_qr/features/usos/domain/usecases/registrar_uso_usecase.dart';
+
+import 'fakes_usos.dart';
 
 import 'fakes_incidencias.dart';
 
@@ -84,6 +87,13 @@ class _FakeEquiposRepository implements EquiposRepository {
 }
 
 class _FakeUsosRepository implements UsosRepository {
+  // HU-AL-05: no se usa en estas pruebas.
+  @override
+  Future<PaginaUsos> obtenerMisRegistros({
+    required int cantidad,
+    int? antesDeId,
+  }) async => throw UnimplementedError();
+
   // HU-AL-04: no se usa en estas pruebas.
   @override
   Future<Uso?> obtenerUsoActivo() async => null;
@@ -94,7 +104,11 @@ class _FakeUsosRepository implements UsosRepository {
   final List<String> tokens = [];
 
   @override
-  Future<Uso> iniciarUso(String qrToken) async {
+  Future<Uso> iniciarUso(
+    String qrToken, {
+    required String accessToken,
+    String? idempotencyKey,
+  }) async {
     tokens.add(qrToken);
     return Uso(
       id: 1,
@@ -163,7 +177,7 @@ Future<void> _pantalla(
   required _FakeEquiposRepository repo,
   required _FakePermisoCamara permiso,
   required _CamaraFake camara,
-  IniciarUsoUseCase? iniciarUsoUseCase,
+  RegistrarUsoUseCase? registrarUsoUseCase,
   bool modoReporte = false,
 }) async {
   await tester.pumpWidget(
@@ -173,7 +187,7 @@ Future<void> _pantalla(
       child: MaterialApp(
         home: EscanearQrScreen(
           validarQrUseCase: ValidarQrUseCase(repo),
-          iniciarUsoUseCase: iniciarUsoUseCase,
+          registrarUsoUseCase: registrarUsoUseCase,
           permisoCamara: permiso,
           camaraBuilder: camara.construir,
           modoReporte: modoReporte,
@@ -374,7 +388,11 @@ void main() {
         repo: repo,
         permiso: permiso,
         camara: camara,
-        iniciarUsoUseCase: IniciarUsoUseCase(usosRepo),
+        registrarUsoUseCase: RegistrarUsoUseCase(
+          usosRepo,
+          FakeColaUsosPendientes(),
+          sesionAlumno,
+        ),
       );
 
       camara.onDetectado!('token-valido');
@@ -438,7 +456,11 @@ void main() {
         repo: repo,
         permiso: permiso,
         camara: camara,
-        iniciarUsoUseCase: IniciarUsoUseCase(usosRepo),
+        registrarUsoUseCase: RegistrarUsoUseCase(
+          usosRepo,
+          FakeColaUsosPendientes(),
+          sesionAlumno,
+        ),
         modoReporte: true,
       );
 

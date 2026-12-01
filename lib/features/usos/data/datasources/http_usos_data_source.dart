@@ -26,14 +26,27 @@ class HttpUsosDataSource implements UsosRemoteDataSource {
   String get _normalizedBaseUrl => baseUrl.replaceFirst(RegExp(r'/+$'), '');
 
   @override
-  Future<UsoModel> iniciarUso(String qrToken) async {
+  Future<UsoModel> iniciarUso(
+    String qrToken, {
+    required String accessToken,
+    String? idempotencyKey,
+  }) async {
     final token = qrToken.trim();
     if (token.isEmpty) {
       throw const ValidationException('El código QR escaneado no es válido.');
     }
 
+    final clave = idempotencyKey?.trim();
     final uri = Uri.parse('$_normalizedBaseUrl/usos');
-    final response = await _solicitar('POST', uri, body: {'qrToken': token});
+    final response = await _solicitar(
+      'POST',
+      uri,
+      accessToken: accessToken,
+      body: {
+        'qrToken': token,
+        if (clave != null && clave.isNotEmpty) 'idempotencyKey': clave,
+      },
+    );
 
     if (response.statusCode != 200 && response.statusCode != 201) {
       _throwHttpError(response);
@@ -45,8 +58,23 @@ class HttpUsosDataSource implements UsosRemoteDataSource {
   /// HU-AL-04: lista de usos del alumno autenticado. El uso activo (si
   /// existe) es el que tiene `estado == "ACTIVO"`.
   @override
-  Future<List<UsoModel>> misRegistros() async {
-    final uri = Uri.parse('$_normalizedBaseUrl/usos/mis-registros');
+  Future<List<UsoModel>> misRegistros() =>
+      _listarUsos(Uri.parse('$_normalizedBaseUrl/usos/mis-registros'));
+
+  @override
+  Future<List<UsoModel>> misRegistrosPaginados({
+    required int limit,
+    int? antesDeId,
+  }) => _listarUsos(
+    Uri.parse('$_normalizedBaseUrl/usos/mis-registros').replace(
+      queryParameters: {
+        'limit': '$limit',
+        if (antesDeId != null) 'antesDeId': '$antesDeId',
+      },
+    ),
+  );
+
+  Future<List<UsoModel>> _listarUsos(Uri uri) async {
     final response = await _solicitar('GET', uri);
 
     if (response.statusCode != 200) {
@@ -100,9 +128,10 @@ class HttpUsosDataSource implements UsosRemoteDataSource {
   Future<http.Response> _solicitar(
     String method,
     Uri uri, {
+    String? accessToken,
     Map<String, dynamic>? body,
   }) async {
-    final token = await tokenProvider();
+    final token = accessToken ?? await tokenProvider();
     if (token == null || token.isEmpty) {
       throw const AuthException('Tu sesión expiró. Inicia sesión de nuevo.');
     }
