@@ -17,10 +17,11 @@ abstract class UsosRepository {
   /// HU-AL-04: finaliza el uso; el servidor asigna la fecha y hora de fin.
   Future<Uso> finalizarUso(int usoId);
 
-  /// HU-AL-05: hasta [cantidad] registros del alumno autenticado a partir de
-  /// la posición [desde], del más reciente al más antiguo.
+  /// HU-AL-05: hasta [cantidad] registros del alumno autenticado, del más
+  /// reciente al más antiguo. Con [antesDeId] continúa después de ese
+  /// registro, sin importar cuántos usos nuevos haya.
   Future<PaginaUsos> obtenerMisRegistros({
-    required int desde,
     required int cantidad,
+    int? antesDeId,
   });
 }

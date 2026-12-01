@@ -40,21 +40,24 @@ class UsosRepositoryImpl implements UsosRepository {
 
   @override
   Future<PaginaUsos> obtenerMisRegistros({
-    required int desde,
     required int cantidad,
+    int? antesDeId,
   }) async {
     final modelos = await remote.misRegistrosPaginados(
       limit: cantidad,
-      offset: desde,
+      antesDeId: antesDeId,
     );
-    // Una API sin paginación ignora los parámetros y responde con todo. Si lo
-    // recibido mide justo una página no se distingue, pero ya está completo.
-    final completa = modelos.length > cantidad;
-    final pagina = completa ? modelos.skip(desde) : modelos;
+    // Una API sin paginación ignora los parámetros y responde con todo: se
+    // nota porque excede la página o porque incluye el registro límite.
+    final limite = antesDeId == null
+        ? -1
+        : modelos.indexWhere((modelo) => modelo.id == antesDeId);
     return PaginaUsos(
-      registros: [for (final modelo in pagina) modelo.toEntity()],
+      registros: [
+        for (final modelo in modelos.skip(limite + 1)) modelo.toEntity(),
+      ],
       // Una página llena puede tener siguiente; si no, la próxima llega vacía.
-      hayMas: modelos.length == cantidad,
+      hayMas: limite == -1 && modelos.length == cantidad,
     );
   }
 }

@@ -10,8 +10,8 @@ class ObtenerMisRegistrosUseCase {
 
   final UsosRepository _repository;
 
-  Future<PaginaUsos> call({int desde = 0}) => _repository.obtenerMisRegistros(
-    desde: desde,
+  Future<PaginaUsos> call({int? antesDeId}) => _repository.obtenerMisRegistros(
     cantidad: registrosPorPagina,
+    antesDeId: antesDeId,
   );
 }

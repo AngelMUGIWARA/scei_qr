@@ -23,18 +23,18 @@ PaginaUsos _pagina(List<int> ids, {bool hayMas = false}) =>
 class _FakeUsosRepository implements UsosRepository {
   _FakeUsosRepository(this.responder);
 
-  Future<PaginaUsos> Function(int desde) responder;
-  final List<int> desdes = [];
+  Future<PaginaUsos> Function(int? antesDeId) responder;
+  final List<int?> limites = [];
   int? cantidad;
 
   @override
   Future<PaginaUsos> obtenerMisRegistros({
-    required int desde,
     required int cantidad,
+    int? antesDeId,
   }) {
-    desdes.add(desde);
+    limites.add(antesDeId);
     this.cantidad = cantidad;
-    return responder(desde);
+    return responder(antesDeId);
   }
 
   @override
@@ -71,7 +71,7 @@ void main() {
 
       expect(provider.status, MisRegistrosStatus.listo);
       expect(_ids(provider), [9, 8, 7]);
-      expect(repo.desdes, [0]);
+      expect(repo.limites, [null]);
       expect(repo.cantidad, 20);
       expect(provider.hayMas, isFalse);
       expect(provider.estaVacio, isFalse);
@@ -85,13 +85,13 @@ void main() {
       await provider.cargarMas();
 
       expect(provider.estaVacio, isTrue);
-      expect(repo.desdes, [0]);
+      expect(repo.limites, [null]);
     });
 
     test('carga más hasta terminar', () async {
       final repo = _FakeUsosRepository(
-        (desde) async =>
-            desde == 0 ? _pagina([4, 3], hayMas: true) : _pagina([2, 1]),
+        (limite) async =>
+            limite == null ? _pagina([4, 3], hayMas: true) : _pagina([2, 1]),
       );
       final provider = _provider(repo);
 
@@ -100,44 +100,13 @@ void main() {
       await provider.cargarMas();
 
       expect(_ids(provider), [4, 3, 2, 1]);
-      expect(repo.desdes, [0, 2]);
-    });
-
-    test('un uso nuevo entre páginas no duplica registros', () async {
-      final paginas = {
-        0: _pagina([4, 3], hayMas: true),
-        2: _pagina([3, 2], hayMas: true),
-        4: _pagina([1]),
-      };
-      final repo = _FakeUsosRepository((desde) async => paginas[desde]!);
-      final provider = _provider(repo);
-
-      await provider.cargar();
-      await provider.cargarMas();
-      await provider.cargarMas();
-
-      expect(_ids(provider), [4, 3, 2, 1]);
-    });
-
-    test('una página sin nada nuevo detiene la carga', () async {
-      final repo = _FakeUsosRepository(
-        (_) async => _pagina([2, 1], hayMas: true),
-      );
-      final provider = _provider(repo);
-
-      await provider.cargar();
-      await provider.cargarMas();
-      await provider.cargarMas();
-
-      expect(_ids(provider), [2, 1]);
-      expect(provider.hayMas, isFalse);
-      expect(repo.desdes, [0, 2]);
+      expect(repo.limites, [null, 3]);
     });
 
     test('no lanza dos peticiones de la misma página', () async {
       final espera = Completer<PaginaUsos>();
       final repo = _FakeUsosRepository(
-        (desde) async => desde == 0 ? _pagina([2], hayMas: true) : espera.future,
+        (limite) async => limite == null ? _pagina([2], hayMas: true) : espera.future,
       );
       final provider = _provider(repo);
       await provider.cargar();
@@ -148,7 +117,7 @@ void main() {
       espera.complete(_pagina([1]));
       await primera;
 
-      expect(repo.desdes, [0, 1]);
+      expect(repo.limites, [null, 2]);
       expect(provider.cargandoMas, isFalse);
     });
 
@@ -182,8 +151,8 @@ void main() {
     test('si falla otra página conserva lo cargado y solo sigue al '
         'reintentar', () async {
       var falla = true;
-      final repo = _FakeUsosRepository((desde) async {
-        if (desde == 0) return _pagina([2], hayMas: true);
+      final repo = _FakeUsosRepository((limite) async {
+        if (limite == null) return _pagina([2], hayMas: true);
         if (falla) throw const NetworkException();
         return _pagina([1]);
       });
@@ -195,7 +164,7 @@ void main() {
       expect(provider.mensajeMas, isNotNull);
 
       await provider.cargarMas();
-      expect(repo.desdes, [0, 1]);
+      expect(repo.limites, [null, 2]);
 
       falla = false;
       await provider.cargarMas(reintentar: true);
@@ -219,7 +188,7 @@ void main() {
     test('al actualizar descarta la página anterior en curso', () async {
       final espera = Completer<PaginaUsos>();
       final repo = _FakeUsosRepository(
-        (desde) async => desde == 0 ? _pagina([3], hayMas: true) : espera.future,
+        (limite) async => limite == null ? _pagina([3], hayMas: true) : espera.future,
       );
       final provider = _provider(repo);
       await provider.cargar();

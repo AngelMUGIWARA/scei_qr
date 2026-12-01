@@ -145,7 +145,7 @@ Base: `/api/v1`. Todas las rutas protegidas envían `Authorization: Bearer <jwt>
 | GET | `/equipos/qr/:qrToken` | autenticado | HU-AL-02, HU-ST-03 (resuelve el QR escaneado) |
 | POST | `/usos` | ALUMNO | HU-AL-03 (body: `qrToken`) |
 | PATCH | `/usos/:id/finalizar` | ALUMNO | HU-AL-04 |
-| GET | `/usos/mis-registros?limit=&offset=` | ALUMNO | HU-AL-04, HU-AL-05 (paginación opcional: `limit` 1-100; sin parámetros devuelve todo) |
+| GET | `/usos/mis-registros?limit=&antesDeId=` | ALUMNO | HU-AL-04, HU-AL-05 (paginación opcional: `limit` 1-100, `antesDeId` = último registro recibido; sin parámetros devuelve todo) |
 | GET | `/usos/historial?equipoId=` | ADMIN | HU-AD-08 |
 | POST | `/incidencias` | ALUMNO | HU-AL-06 (multipart con foto) |
 | GET | `/incidencias/mis-reportes` | ALUMNO | HU-AL-07 |

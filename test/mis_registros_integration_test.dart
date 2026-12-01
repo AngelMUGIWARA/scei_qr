@@ -63,7 +63,7 @@ class _Api {
 
   final Map<String, List<Map<String, dynamic>>> porToken;
 
-  /// `false`: versión anterior, que ignora `limit` y `offset`.
+  /// `false`: versión anterior, que ignora `limit` y `antesDeId`.
   final bool pagina;
   final List<http.Request> peticiones = [];
   bool Function(http.Request)? falla;
@@ -74,9 +74,12 @@ class _Api {
     final token = request.headers['Authorization']!.replaceFirst('Bearer ', '');
     var registros = porToken[token] ?? [];
     final limit = int.tryParse(request.url.queryParameters['limit'] ?? '');
-    final offset = int.tryParse(request.url.queryParameters['offset'] ?? '');
+    final antesDe = int.tryParse(
+      request.url.queryParameters['antesDeId'] ?? '',
+    );
     if (pagina && limit != null) {
-      registros = registros.skip(offset ?? 0).take(limit).toList();
+      final limite = registros.indexWhere((uso) => uso['id'] == antesDe);
+      registros = registros.skip(limite + 1).take(limit).toList();
     }
     return http.Response.bytes(utf8.encode(jsonEncode(registros)), 200);
   });
@@ -89,10 +92,10 @@ class _Api {
     ),
   );
 
-  List<String?> get offsets => [
+  List<String?> get limites => [
     for (final p in peticiones)
       if (p.url.queryParameters.containsKey('limit'))
-        p.url.queryParameters['offset'],
+        p.url.queryParameters['antesDeId'],
   ];
 }
 
@@ -122,17 +125,16 @@ void main() {
       final api = _Api({'jwt-9': _usos(41)});
 
       final primera = await api.repo().obtenerMisRegistros(
-        desde: 0,
         cantidad: 20,
       );
       final ultima = await api.repo().obtenerMisRegistros(
-        desde: 40,
         cantidad: 20,
+        antesDeId: 2,
       );
 
       expect(
         api.peticiones.first.url.toString(),
-        'http://localhost:3000/api/v1/usos/mis-registros?limit=20&offset=0',
+        'http://localhost:3000/api/v1/usos/mis-registros?limit=20',
       );
       expect(primera.registros, hasLength(20));
       expect(primera.registros.first.id, 41);
@@ -165,6 +167,40 @@ void main() {
       }
     }
 
+    for (final pagina in [true, false]) {
+      for (final nuevos in [1, 19, 20, 21, 45]) {
+        test('con $nuevos usos nuevos entre páginas y una API '
+            '${pagina ? 'con' : 'sin'} paginación conserva el orden y no '
+            'omite registros', () async {
+          // Justo 20 para que la API sin paginación también pida otra página.
+          final total = pagina ? 45 : 20;
+          final registros = _usos(total);
+          final api = _Api({'jwt-9': registros}, pagina: pagina);
+          final provider = MisRegistrosProvider(
+            obtenerMisRegistrosUseCase: ObtenerMisRegistrosUseCase(api.repo()),
+          );
+          List<int> ids() => [for (final uso in provider.registros) uso.id];
+
+          await provider.cargar();
+          expect(provider.hayMas, isTrue);
+          registros.insertAll(0, [
+            for (var i = nuevos; i > 0; i--) _uso(total + i),
+          ]);
+          while (provider.hayMas) {
+            await provider.cargarMas();
+          }
+          expect(ids(), [for (var id = total; id > 0; id--) id]);
+
+          // Al actualizar aparecen los nuevos, arriba y completos.
+          await provider.cargar();
+          while (provider.hayMas) {
+            await provider.cargarMas();
+          }
+          expect(ids(), [for (var id = total + nuevos; id > 0; id--) id]);
+        });
+      }
+    }
+
     test('cada alumno recibe solo los registros de su token', () async {
       final api = _Api({
         'jwt-9': [_uso(1)],
@@ -172,12 +208,11 @@ void main() {
       });
 
       final nueve = await api.repo().obtenerMisRegistros(
-        desde: 0,
         cantidad: 20,
       );
       final diez = await api
           .repo(token: 'jwt-10')
-          .obtenerMisRegistros(desde: 0, cantidad: 20);
+          .obtenerMisRegistros(cantidad: 20);
 
       expect(nueve.registros.single.alumnoId, 9);
       expect(diez.registros.single.alumnoId, 10);
@@ -187,7 +222,7 @@ void main() {
       final api = _Api({})..falla = (_) => true;
 
       await expectLater(
-        api.repo().obtenerMisRegistros(desde: 0, cantidad: 20),
+        api.repo().obtenerMisRegistros(cantidad: 20),
         throwsA(isA<NetworkException>()),
       );
     });
@@ -281,7 +316,7 @@ void main() {
     testWidgets('carga las páginas al desplazarse', (tester) async {
       final api = _Api({'jwt-9': _usos(45)});
       await _pantalla(tester, api);
-      expect(api.offsets, ['0']);
+      expect(api.limites, [null]);
 
       await tester.scrollUntilVisible(
         find.text('PC-1'),
@@ -291,7 +326,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(api.offsets, ['0', '20', '40']);
+      expect(api.limites, [null, '26', '6']);
       expect(find.byKey(const Key('mis_registros_cargando_mas')), findsNothing);
     });
 
@@ -305,7 +340,7 @@ void main() {
 
       await _pantalla(tester, api);
 
-      expect(api.offsets, ['0', '20', '40']);
+      expect(api.limites, [null, '26', '6']);
       expect(find.text('PC-1'), findsOneWidget);
     });
 
@@ -327,13 +362,13 @@ void main() {
       tester,
     ) async {
       final api = _Api({'jwt-9': _usos(25)})
-        ..falla = (r) => r.url.queryParameters['offset'] == '20';
+        ..falla = (r) => r.url.queryParameters['antesDeId'] == '6';
       await _pantalla(tester, api);
 
       final reintentar = find.byKey(const Key('mis_registros_reintentar_mas'));
       await tester.scrollUntilVisible(reintentar, 400, scrollable: _lista);
       await tester.pumpAndSettle();
-      expect(api.offsets, ['0', '20']);
+      expect(api.limites, [null, '6']);
       expect(find.text('PC-6'), findsOneWidget);
 
       api.falla = null;
@@ -347,7 +382,7 @@ void main() {
         scrollable: _lista,
       );
 
-      expect(api.offsets, ['0', '20', '20']);
+      expect(api.limites, [null, '6', '6']);
     });
 
     testWidgets('si falla al actualizar conserva la lista y avisa', (

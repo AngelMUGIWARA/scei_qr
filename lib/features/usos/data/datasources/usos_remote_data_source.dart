@@ -10,10 +10,10 @@ abstract class UsosRemoteDataSource {
   /// HU-AL-04: `GET /usos/mis-registros` (rol ALUMNO).
   Future<List<UsoModel>> misRegistros();
 
-  /// HU-AL-05: `GET /usos/mis-registros?limit=&offset=` (rol ALUMNO).
+  /// HU-AL-05: `GET /usos/mis-registros?limit=&antesDeId=` (rol ALUMNO).
   Future<List<UsoModel>> misRegistrosPaginados({
     required int limit,
-    required int offset,
+    int? antesDeId,
   });
 
   /// HU-AL-04: `PATCH /usos/{id}/finalizar` (rol ALUMNO).

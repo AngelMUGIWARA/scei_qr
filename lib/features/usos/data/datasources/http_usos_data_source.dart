@@ -64,11 +64,14 @@ class HttpUsosDataSource implements UsosRemoteDataSource {
   @override
   Future<List<UsoModel>> misRegistrosPaginados({
     required int limit,
-    required int offset,
+    int? antesDeId,
   }) => _listarUsos(
-    Uri.parse(
-      '$_normalizedBaseUrl/usos/mis-registros',
-    ).replace(queryParameters: {'limit': '$limit', 'offset': '$offset'}),
+    Uri.parse('$_normalizedBaseUrl/usos/mis-registros').replace(
+      queryParameters: {
+        'limit': '$limit',
+        if (antesDeId != null) 'antesDeId': '$antesDeId',
+      },
+    ),
   );
 
   Future<List<UsoModel>> _listarUsos(Uri uri) async {

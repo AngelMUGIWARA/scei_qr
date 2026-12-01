@@ -29,8 +29,6 @@ class MisRegistrosProvider extends ChangeNotifier {
   String? _mensaje;
   String? _mensajeMas;
 
-  /// Registros ya recibidos del servidor, contando los repetidos.
-  int _desde = 0;
   int _consulta = 0;
   bool _disposed = false;
 
@@ -68,7 +66,6 @@ class MisRegistrosProvider extends ChangeNotifier {
       final pagina = await obtenerMisRegistrosUseCase();
       if (consulta != _consulta) return;
       _registros = List.unmodifiable(pagina.registros);
-      _desde = pagina.registros.length;
       _hayMas = pagina.hayMas;
     } on AppException catch (e) {
       error = e.message;
@@ -98,16 +95,12 @@ class MisRegistrosProvider extends ChangeNotifier {
 
     String? error;
     try {
-      final pagina = await obtenerMisRegistrosUseCase(desde: _desde);
+      final pagina = await obtenerMisRegistrosUseCase(
+        antesDeId: _registros.last.id,
+      );
       if (consulta != _consulta) return;
-      // Un uso registrado entre dos páginas recorre las posiciones y repite
-      // registros que ya se tenían.
-      final ids = {for (final uso in _registros) uso.id};
-      final nuevos = pagina.registros.where((uso) => ids.add(uso.id)).toList();
-      _registros = List.unmodifiable([..._registros, ...nuevos]);
-      _desde += pagina.registros.length;
-      // Una página sin nada nuevo no debe pedir otra indefinidamente.
-      _hayMas = pagina.hayMas && nuevos.isNotEmpty;
+      _registros = List.unmodifiable([..._registros, ...pagina.registros]);
+      _hayMas = pagina.hayMas;
     } on AppException catch (e) {
       error = e.message;
     } catch (_) {

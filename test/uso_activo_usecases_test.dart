@@ -10,8 +10,8 @@ class _FakeUsosRepository implements UsosRepository {
   // HU-AL-05: no se usa en estas pruebas.
   @override
   Future<PaginaUsos> obtenerMisRegistros({
-    required int desde,
     required int cantidad,
+    int? antesDeId,
   }) async => throw UnimplementedError();
 
   Uso? activo;
