@@ -7,9 +7,13 @@ import '../../../../dominio/nueva_incidencia.dart';
 import '../../../../dominio/permiso.dart';
 import '../../../../presentacion/acceso/ruta_protegida.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../data/image_picker_selector_foto.dart';
 import '../../domain/repositories/incidencias_repository.dart';
+import '../../domain/selector_foto.dart';
 import '../../domain/usecases/reportar_incidencia_usecase.dart';
 import '../providers/reportar_incidencia_provider.dart';
+import '../widgets/adjuntar_foto.dart';
+import '../widgets/foto_incidencia.dart';
 
 /// HU-AL-06: pantalla para reportar una incidencia en un equipo.
 ///
@@ -22,6 +26,7 @@ class ReportarIncidenciaScreen extends StatelessWidget {
     super.key,
     required this.equipo,
     this.useCase,
+    this.selectorFoto,
   });
 
   /// Ruta a la pantalla, protegida por el permiso del rol. Otra cuenta nunca
@@ -45,6 +50,9 @@ class ReportarIncidenciaScreen extends StatelessWidget {
   /// Inyectable para tests; si es null se resuelve del árbol de providers.
   final ReportarIncidenciaUseCase? useCase;
 
+  /// Reemplaza la cámara y la galería reales (tests).
+  final SelectorFoto? selectorFoto;
+
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
@@ -52,7 +60,11 @@ class ReportarIncidenciaScreen extends StatelessWidget {
         final uc =
             useCase ??
             ReportarIncidenciaUseCase(context.read<IncidenciasRepository>());
-        return ReportarIncidenciaProvider(uc, equipo);
+        return ReportarIncidenciaProvider(
+          uc,
+          equipo,
+          selectorFoto ?? ImagePickerSelectorFoto(),
+        )..recuperarFoto();
       },
       child: const _ReportarIncidenciaBody(),
     );
@@ -191,6 +203,9 @@ class _FormularioState extends State<_Formulario> {
               },
             ),
             const SizedBox(height: 8),
+            // HU-AL-08: foto opcional.
+            AdjuntarFoto(habilitado: !enviando),
+            const SizedBox(height: 16),
             Text(
               '* Campo obligatorio',
               style: Theme.of(context).textTheme.bodySmall
@@ -214,7 +229,9 @@ class _FormularioState extends State<_Formulario> {
                   )
                 : FilledButton.icon(
                     key: const Key('reporte_boton_enviar'),
-                    onPressed: () => _enviar(provider),
+                    onPressed: provider.obteniendoFoto
+                        ? null
+                        : () => _enviar(provider),
                     icon: const Icon(Icons.send),
                     label: const Text('Enviar reporte'),
                   ),
@@ -345,6 +362,10 @@ class _Confirmacion extends StatelessWidget {
             const SizedBox(height: 16),
 
             _TarjetaResumen(incidencia: incidencia, equipo: equipo),
+            if (incidencia.tieneFoto) ...[
+              const SizedBox(height: 16),
+              FotoIncidencia(incidenciaId: incidencia.id),
+            ],
             const SizedBox(height: 32),
 
             FilledButton.icon(

@@ -11,9 +11,8 @@ import 'package:scei_qr/features/incidencias/presentation/providers/reportar_inc
 import 'fakes_incidencias.dart';
 
 /// Repositorio que no responde hasta que el test lo indique.
-class _Lento implements IncidenciasRepository {
+class _Lento extends FakeIncidenciasRepository {
   final Completer<Incidencia> espera = Completer<Incidencia>();
-  int llamadas = 0;
 
   @override
   Future<Incidencia> reportarIncidencia(NuevaIncidencia datos) {
@@ -23,7 +22,11 @@ class _Lento implements IncidenciasRepository {
 }
 
 ReportarIncidenciaProvider _provider(IncidenciasRepository repo) =>
-    ReportarIncidenciaProvider(ReportarIncidenciaUseCase(repo), equipoDePrueba);
+    ReportarIncidenciaProvider(
+      ReportarIncidenciaUseCase(repo),
+      equipoDePrueba,
+      FakeSelectorFoto(),
+    );
 
 /// Escribe una descripción válida sin tocar la UI.
 void _escribir(ReportarIncidenciaProvider provider, [String? texto]) =>

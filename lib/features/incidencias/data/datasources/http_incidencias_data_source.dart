@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
 import '../../../../core/config/app_config.dart';
 import '../../../../core/errors/app_exception.dart';
+import '../../../../dominio/foto_adjunta.dart';
 import '../../../../dominio/incidencia.dart';
 import '../models/incidencia_model.dart';
 import 'incidencias_remote_data_source.dart';
@@ -16,7 +18,8 @@ typedef TokenProvider = Future<String?> Function();
 /// Contrato real (`scei_qr_api`, `app/api/v1/routers/incidencias.py`):
 /// - `POST /incidencias` — rol ALUMNO, `multipart/form-data` con los campos
 ///   `equipoId`, `tipo`, `descripcion`, `idempotencyKey` y el archivo opcional
-///   `foto` (HU-AL-08, fuera de alcance: no se envía).
+///   `foto` (HU-AL-08).
+/// - `GET /incidencias/{id}/foto` — imagen privada del reporte.
 /// - Respuesta `incident_public`:
 ///   `{ id, folio, tipo, equipoId, reportadaPorId, atendidaPorId, titulo, descripcion,
 ///      fotoUrl, estado, solucion, creadaEn, actualizadaEn, equipo,
@@ -45,16 +48,29 @@ class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
     required TipoProblema tipo,
     required String descripcion,
     required String idempotencyKey,
+    FotoAdjunta? foto,
   }) async {
     final uri = Uri.parse('$_base/incidencias');
-    final response = await _post(
-      uri,
-      fields: {
+    final request = http.MultipartRequest('POST', uri)
+      ..fields.addAll({
         'equipoId': '$equipoId',
         'tipo': tipo.valorApi,
         'descripcion': descripcion.trim(),
         'idempotencyKey': idempotencyKey,
-      },
+      });
+    if (foto != null) {
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'foto',
+          foto.bytes,
+          filename: 'foto.${foto.formato?.name}',
+        ),
+      );
+    }
+    // FastAPI declara Form/File: exige multipart/form-data.
+    final response = await _enviar(
+      request,
+      timeout: foto == null ? null : AppConfig.photoTimeout,
     );
 
     if (response.statusCode != 200 && response.statusCode != 201) {
@@ -70,26 +86,34 @@ class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
     }
   }
 
-  Future<http.Response> _post(
-    Uri uri, {
-    required Map<String, String> fields,
+  @override
+  Future<Uint8List> obtenerFoto(int incidenciaId) async {
+    final response = await _enviar(
+      http.Request('GET', Uri.parse('$_base/incidencias/$incidenciaId/foto')),
+      timeout: AppConfig.photoTimeout,
+    );
+    if (response.statusCode != 200) {
+      _throwHttpError(response, mensaje404: 'La foto ya no está disponible.');
+    }
+    if (response.bodyBytes.isEmpty) throw const ServerException();
+    return response.bodyBytes;
+  }
+
+  Future<http.Response> _enviar(
+    http.BaseRequest request, {
+    Duration? timeout,
   }) async {
     final token = await tokenProvider();
     if (token == null || token.isEmpty) {
       throw const AuthException('Tu sesión expiró. Inicia sesión de nuevo.');
     }
 
-    // El endpoint declara Form/File: FastAPI exige multipart/form-data.
-    final request = http.MultipartRequest('POST', uri)
-      ..headers['Authorization'] = 'Bearer $token'
-      ..fields.addAll(fields);
+    request.headers['Authorization'] = 'Bearer $token';
+    final limite = timeout ?? AppConfig.requestTimeout;
 
     try {
-      final streamed = await _client
-          .send(request)
-          .timeout(AppConfig.requestTimeout);
-      return await http.Response.fromStream(streamed)
-          .timeout(AppConfig.requestTimeout);
+      final streamed = await _client.send(request).timeout(limite);
+      return await http.Response.fromStream(streamed).timeout(limite);
     } on AppException {
       rethrow;
     } on TimeoutException {
@@ -101,7 +125,10 @@ class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
     }
   }
 
-  Never _throwHttpError(http.Response response) {
+  Never _throwHttpError(
+    http.Response response, {
+    String mensaje404 = 'El equipo no existe o está dado de baja.',
+  }) {
     final body = _decodeBody(response.body);
 
     switch (response.statusCode) {
@@ -114,8 +141,10 @@ class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
       case 403:
         throw const ForbiddenException();
       case 404:
-        throw NotFoundException(
-          _mensaje(body) ?? 'El equipo no existe o está dado de baja.',
+        throw NotFoundException(_mensaje(body) ?? mensaje404);
+      case 413:
+        throw ValidationException(
+          _mensaje(body) ?? 'La imagen supera el máximo de 5 MB.',
         );
       case 422:
         throw ValidationException(

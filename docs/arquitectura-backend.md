@@ -148,6 +148,7 @@ Base: `/api/v1`. Todas las rutas protegidas envían `Authorization: Bearer <jwt>
 | GET | `/usos/mis-registros?limit=&antesDeId=` | ALUMNO | HU-AL-04, HU-AL-05 (paginación opcional: `limit` 1-100, `antesDeId` = último registro recibido; sin parámetros devuelve todo) |
 | GET | `/usos/historial?equipoId=` | ADMIN | HU-AD-08 |
 | POST | `/incidencias` | ALUMNO | HU-AL-06 (multipart: `equipoId`, `tipo`, `descripcion`, `idempotencyKey` y `foto` opcionales; responde con `folio`) |
+| GET | `/incidencias/:id/foto` | alumno que reportó, SOPORTE, ADMIN | HU-AL-08 (imagen privada; jpg, png o webp de hasta 5 MB) |
 | GET | `/incidencias/mis-reportes` | ALUMNO | HU-AL-07 |
 | GET | `/incidencias?estado=` | SOPORTE, ADMIN | HU-ST-02, HU-AD-09 |
 | PATCH | `/incidencias/:id/tomar` | SOPORTE | HU-ST-04 (PENDIENTE → EN_ATENCION) |

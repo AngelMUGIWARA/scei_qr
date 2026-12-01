@@ -46,6 +46,9 @@ class AppConfig {
   /// Timeout de las peticiones HTTP.
   static const Duration requestTimeout = Duration(seconds: 15);
 
+  /// Timeout para enviar o recibir una foto (HU-AL-08).
+  static const Duration photoTimeout = Duration(seconds: 60);
+
   /// Valida la URL base de la API según la política de seguridad.
   ///
   /// - Acepta HTTPS para cualquier host válido.

@@ -28,7 +28,9 @@
 	<true/>
 	<!-- HU-AL-02: permiso de cámara para el escaneo QR (mobile_scanner). -->
 	<key>NSCameraUsageDescription</key>
-	<string>Se necesita acceso a la cámara para escanear el código QR del equipo de cómputo.</string>
+	<string>Se necesita acceso a la cámara para escanear el código QR del equipo de cómputo y fotografiar la falla de un reporte.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Se necesita acceso a tus fotos para adjuntar una imagen al reporte de una falla.</string>
 	<!-- Dev: permite http:// a la API en local (quitar en producción con https) -->
 	<key>NSAppTransportSecurity</key>
 	<dict>

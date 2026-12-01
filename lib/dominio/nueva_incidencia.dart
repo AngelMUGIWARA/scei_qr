@@ -2,6 +2,7 @@
 //
 // El alumno no forma parte de los datos: lo asigna el servidor con el token.
 
+import 'foto_adjunta.dart';
 import 'incidencia.dart';
 
 class NuevaIncidencia {
@@ -10,6 +11,7 @@ class NuevaIncidencia {
     required this.tipo,
     required this.descripcion,
     required this.idempotencyKey,
+    this.foto,
   });
 
   static const int maxDescripcion = 500;
@@ -24,6 +26,9 @@ class NuevaIncidencia {
   /// La misma en cada reintento, para no duplicar el reporte.
   final String idempotencyKey;
 
+  /// HU-AL-08: opcional.
+  final FotoAdjunta? foto;
+
   static String? validarTipo(TipoProblema? tipo) =>
       tipo == null ? 'Elige el tipo de problema.' : null;
 
@@ -37,6 +42,7 @@ class NuevaIncidencia {
     return null;
   }
 
-  /// Primer error de los campos obligatorios, o `null` si se puede enviar.
-  String? get error => validarTipo(tipo) ?? validarDescripcion(descripcion);
+  /// Primer error de los datos, o `null` si se puede enviar.
+  String? get error =>
+      validarTipo(tipo) ?? validarDescripcion(descripcion) ?? foto?.error;
 }
