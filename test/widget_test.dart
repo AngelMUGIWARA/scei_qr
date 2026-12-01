@@ -13,10 +13,13 @@ import 'package:scei_qr/dominio/alumno.dart';
 import 'package:scei_qr/dominio/edicion_equipo.dart';
 import 'package:scei_qr/dominio/edicion_tecnico.dart';
 import 'package:scei_qr/dominio/equipo.dart';
+import 'package:scei_qr/dominio/incidencia.dart';
+import 'package:scei_qr/dominio/nueva_incidencia.dart';
 import 'package:scei_qr/dominio/tecnico.dart';
 import 'package:scei_qr/dominio/uso.dart';
 import 'package:scei_qr/features/alumnos/domain/repositories/alumnos_repository.dart';
 import 'package:scei_qr/features/equipos/domain/repositories/equipos_repository.dart';
+import 'package:scei_qr/features/incidencias/domain/repositories/incidencias_repository.dart';
 import 'package:scei_qr/features/usos/domain/pagina_usos.dart';
 import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
 import 'package:scei_qr/features/usos/domain/uso_pendiente.dart';
@@ -131,6 +134,12 @@ class _FakeUsosRepository implements UsosRepository {
       throw UnimplementedError();
 }
 
+class _FakeIncidenciasRepository implements IncidenciasRepository {
+  @override
+  Future<Incidencia> reportarIncidencia(NuevaIncidencia datos) async =>
+      throw UnimplementedError();
+}
+
 class _FakeAlumnosRepository implements AlumnosRepository {
   @override
   Future<Alumno> registrarAlumno(SolicitudAltaAlumno solicitud) async {
@@ -167,6 +176,7 @@ void main() {
         equiposRepository: _FakeEquiposRepository(),
         alumnosRepository: _FakeAlumnosRepository(),
         usosRepository: _FakeUsosRepository(),
+        incidenciasRepository: _FakeIncidenciasRepository(),
         colaUsosPendientes: FakeColaUsosPendientes(),
       ),
     );
@@ -204,6 +214,7 @@ void main() {
         equiposRepository: _FakeEquiposRepository(),
         alumnosRepository: _FakeAlumnosRepository(),
         usosRepository: _FakeUsosRepository(),
+        incidenciasRepository: _FakeIncidenciasRepository(),
         colaUsosPendientes: FakeColaUsosPendientes([
           pendiente('PC-PROPIA', 1),
           pendiente('PC-AJENA', 2),
@@ -224,6 +235,7 @@ void main() {
     equiposRepository: _FakeEquiposRepository(),
     alumnosRepository: _FakeAlumnosRepository(),
     usosRepository: _FakeUsosRepository(),
+    incidenciasRepository: _FakeIncidenciasRepository(),
     colaUsosPendientes: FakeColaUsosPendientes(),
     ambiente: ambiente,
   );
