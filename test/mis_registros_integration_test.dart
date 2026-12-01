@@ -19,11 +19,12 @@ import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
 import 'package:scei_qr/features/usos/domain/usecases/obtener_mis_registros_usecase.dart';
 import 'package:scei_qr/features/usos/presentation/providers/mis_registros_provider.dart';
 import 'package:scei_qr/features/usos/presentation/screens/mis_registros_screen.dart';
-import 'package:scei_qr/features/usos/presentation/widgets/uso_activo_card.dart';
 
 import 'fakes_auth.dart';
 
-final _inicio = DateTime.utc(2026, 11, 8, 15, 30);
+// Hora local fija, enviada en UTC como la API: el texto esperado no depende de
+// la zona horaria de quien ejecuta la prueba.
+final _inicio = DateTime(2026, 11, 8, 9, 5).toUtc();
 
 Map<String, dynamic> _uso(
   int id, {
@@ -241,7 +242,7 @@ void main() {
     testWidgets('muestra equipo, laboratorio, fecha, inicio y fin', (
       tester,
     ) async {
-      final fin = _inicio.add(const Duration(minutes: 5));
+      final fin = DateTime(2026, 11, 8, 17, 40).toUtc();
       await _pantalla(
         tester,
         _Api({
@@ -251,20 +252,14 @@ void main() {
 
       expect(find.text('PC-1'), findsOneWidget);
       expect(find.text('Laboratorio: Laboratorio 1'), findsOneWidget);
-      expect(
-        find.text('Fecha: ${formatearFechaLocal(_inicio)}'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Inicio: ${formatearHoraLocal(_inicio)}'),
-        findsOneWidget,
-      );
-      expect(find.text('Fin: ${formatearHoraLocal(fin)}'), findsOneWidget);
+      expect(find.text('Fecha: 08/11/2026'), findsOneWidget);
+      expect(find.text('Inicio: 09:05'), findsOneWidget);
+      expect(find.text('Fin: 17:40'), findsOneWidget);
       expect(find.byKey(const Key('mis_registros_cargando_mas')), findsNothing);
     });
 
     testWidgets('en curso, otro día y equipo sin laboratorio', (tester) async {
-      final otroDia = _inicio.add(const Duration(days: 2));
+      final otroDia = DateTime(2026, 11, 10, 7, 3).toUtc();
       await _pantalla(
         tester,
         _Api({
@@ -277,10 +272,7 @@ void main() {
 
       expect(find.text('Fin: En curso'), findsOneWidget);
       expect(find.text('Ubicación: Fila A'), findsOneWidget);
-      expect(
-        find.text('Fin: ${formatearFechaHoraLocal(otroDia)}'),
-        findsOneWidget,
-      );
+      expect(find.text('Fin: 10/11/2026 07:03'), findsOneWidget);
     });
 
     testWidgets('respeta el orden del más reciente al más antiguo', (
