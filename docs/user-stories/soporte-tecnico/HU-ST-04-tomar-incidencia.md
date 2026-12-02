@@ -19,15 +19,15 @@
 ---
 
 ### Criterios de Aceptación (Confirmation / Pruebas)
-- [ ] Solo se pueden tomar incidencias en estado "Pendiente".
-- [ ] Al tomarla, el estado cambia a "En atención" y se guarda el técnico asignado, con fecha y hora.
-- [ ] Si otro técnico la tomó primero, se informa y no se duplica la asignación.
-- [ ] La incidencia tomada aparece en la sección "Mis incidencias".
+- [x] Solo se pueden tomar incidencias en estado "Pendiente".
+- [x] Al tomarla, el estado cambia a "En atención" y se guarda el técnico asignado, con fecha y hora.
+- [x] Si otro técnico la tomó primero, se informa y no se duplica la asignación.
+- [x] La incidencia tomada aparece en la sección "Mis incidencias".
 
 ---
 
 ### Tareas de Ingeniería (Engineering Tasks)
-- [ ] Endpoint para asignar un técnico a la incidencia (cambia a "En atención").
-- [ ] Control de concurrencia para evitar que dos técnicos tomen la misma incidencia.
-- [ ] Sección "Mis incidencias" filtrada por técnico asignado.
-- [ ] Pruebas de condición de carrera al tomar una incidencia.
+- [x] Endpoint para asignar un técnico a la incidencia (cambia a "En atención").
+- [x] Control de concurrencia para evitar que dos técnicos tomen la misma incidencia.
+- [x] Sección "Mis incidencias" filtrada por técnico asignado.
+- [x] Pruebas de condición de carrera al tomar una incidencia.

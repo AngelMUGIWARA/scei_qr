@@ -20,6 +20,10 @@ abstract class IncidenciasRepository {
   /// HU-ST-02: laboratorios por los que se puede filtrar.
   Future<List<String>> listarLaboratorios();
 
+  /// HU-ST-04: asigna la incidencia al técnico de la sesión. Repetirla es
+  /// correcto.
+  Future<Incidencia> tomarIncidencia(int incidenciaId);
+
   /// HU-AL-07, HU-ST-03: un reporte con su historial de estados.
   Future<Incidencia> obtenerDetalle(int incidenciaId);
 

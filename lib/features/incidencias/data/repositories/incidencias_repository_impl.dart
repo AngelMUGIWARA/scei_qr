@@ -39,6 +39,10 @@ class IncidenciasRepositoryImpl implements IncidenciasRepository {
   Future<List<String>> listarLaboratorios() => _remote.listarLaboratorios();
 
   @override
+  Future<Incidencia> tomarIncidencia(int incidenciaId) async =>
+      (await _remote.tomarIncidencia(incidenciaId)).toEntity();
+
+  @override
   Future<Incidencia> obtenerDetalle(int incidenciaId) async =>
       (await _remote.obtenerDetalle(incidenciaId)).toEntity();
 

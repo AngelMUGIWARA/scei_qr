@@ -102,6 +102,8 @@ class Incidencia {
     this.historial = const [],
     this.laboratorio,
     this.alumnoNombre,
+    this.tecnicoId,
+    this.tecnicoNombre,
   });
 
   final int id;
@@ -139,4 +141,15 @@ class Incidencia {
 
   /// HU-ST-03: nombre de quien reportó.
   final String? alumnoNombre;
+
+  /// HU-ST-04: técnico asignado, si lo hay.
+  final int? tecnicoId;
+  final String? tecnicoNombre;
+
+  /// HU-ST-04: pendiente, o en atención sin nadie que la atienda.
+  bool get sePuedeTomar => switch (estado) {
+    EstadoIncidencia.pendiente => true,
+    EstadoIncidencia.enAtencion => tecnicoId == null,
+    EstadoIncidencia.resuelta => false,
+  };
 }

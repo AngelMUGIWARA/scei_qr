@@ -43,6 +43,8 @@ class IncidenciaModel {
     this.historial = const [],
     this.laboratorio,
     this.alumnoNombre,
+    this.tecnicoId,
+    this.tecnicoNombre,
   });
 
   final int id;
@@ -60,6 +62,8 @@ class IncidenciaModel {
   final List<CambioEstado> historial;
   final String? laboratorio;
   final String? alumnoNombre;
+  final int? tecnicoId;
+  final String? tecnicoNombre;
 
   factory IncidenciaModel.fromJson(Map<String, dynamic> json) {
     final rawId = json['id'];
@@ -74,6 +78,8 @@ class IncidenciaModel {
     final rawSolucion = json['solucion'];
     final rawHistorial = json['historial'];
     final rawAlumno = json['reportadaPor'];
+    final rawTecnicoId = json['atendidaPorId'];
+    final rawTecnico = json['atendidaPor'];
 
     if (rawId is! num ||
         rawFolio is! String ||
@@ -122,6 +128,10 @@ class IncidenciaModel {
       alumnoNombre: rawAlumno is Map<String, dynamic>
           ? _texto(rawAlumno['fullName'])
           : null,
+      tecnicoId: rawTecnicoId is num ? rawTecnicoId.toInt() : null,
+      tecnicoNombre: rawTecnico is Map<String, dynamic>
+          ? _texto(rawTecnico['fullName'])
+          : null,
     );
   }
 
@@ -141,6 +151,8 @@ class IncidenciaModel {
     historial: historial,
     laboratorio: laboratorio,
     alumnoNombre: alumnoNombre,
+    tecnicoId: tecnicoId,
+    tecnicoNombre: tecnicoNombre,
   );
 
   static String? _texto(Object? valor) =>

@@ -6,7 +6,9 @@ import 'consulta_provider.dart';
 
 /// Filtro vigente, compartido con la consulta.
 class _Filtro {
-  FiltroIncidencias valor = const FiltroIncidencias();
+  _Filtro(this.valor);
+
+  FiltroIncidencias valor;
 }
 
 /// HU-ST-02: listado de soporte con sus filtros. Actualizar los conserva.
@@ -14,10 +16,11 @@ class IncidenciasSoporteProvider extends ConsultaProvider<List<Incidencia>> {
   factory IncidenciasSoporteProvider({
     required ListarIncidenciasUseCase listarIncidencias,
     required ListarLaboratoriosUseCase listarLaboratorios,
+    bool mias = false,
   }) => IncidenciasSoporteProvider._(
     listarIncidencias,
     listarLaboratorios,
-    _Filtro(),
+    _Filtro(FiltroIncidencias(mias: mias)),
   );
 
   IncidenciasSoporteProvider._(
@@ -50,7 +53,8 @@ class IncidenciasSoporteProvider extends ConsultaProvider<List<Incidencia>> {
     return reiniciar();
   }
 
-  Future<void> limpiarFiltros() => filtrar(const FiltroIncidencias());
+  Future<void> limpiarFiltros() =>
+      filtrar(FiltroIncidencias(mias: filtro.mias));
 
   Future<void> _cargarLaboratorios() async {
     try {
