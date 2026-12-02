@@ -90,6 +90,22 @@ class FakeIncidenciasRepository implements IncidenciasRepository {
     return tomada!;
   }
 
+  /// HU-ST-05: lo que devuelve resolver, o el error si existe.
+  Incidencia? resuelta;
+  Object? errorResolver;
+  final List<(int, String)> resoluciones = [];
+
+  @override
+  Future<Incidencia> resolverIncidencia(
+    int incidenciaId,
+    String solucion,
+  ) async {
+    resoluciones.add((incidenciaId, solucion));
+    final fallo = errorResolver;
+    if (fallo != null) throw fallo;
+    return resuelta!;
+  }
+
   /// HU-ST-02: lo que devuelven el listado de soporte y sus laboratorios.
   List<Incidencia> incidencias = [];
   List<String> laboratorios = [];

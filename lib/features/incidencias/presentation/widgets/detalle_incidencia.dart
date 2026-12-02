@@ -57,6 +57,11 @@ class DetalleIncidencia extends StatelessWidget {
           const SizedBox(height: 16),
           Text('Solución', style: titulo),
           Text(solucion, key: const Key('detalle_reporte_solucion')),
+          if (detalle.fechaResolucion case final fecha?)
+            Text(
+              'Resuelta el ${fechaHoraReporte(fecha)}',
+              key: const Key('detalle_reporte_fecha_resolucion'),
+            ),
         ],
         const SizedBox(height: 16),
         Text('Historial de estados', style: titulo),

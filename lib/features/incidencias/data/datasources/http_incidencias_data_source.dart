@@ -25,6 +25,7 @@ typedef TokenProvider = Future<String?> Function();
 ///   y sus filtros (HU-ST-02).
 /// - `GET /incidencias/{id}` — detalle con `historial` (HU-AL-07).
 /// - `PATCH /incidencias/{id}/tomar` — asignación al técnico (HU-ST-04).
+/// - `PATCH /incidencias/{id}/solucion` — resolución (HU-ST-05, HU-ST-06).
 /// - `GET /incidencias/{id}/foto` — imagen privada del reporte.
 /// - Respuesta `incident_public`:
 ///   `{ id, folio, tipo, equipoId, reportadaPorId, atendidaPorId, titulo, descripcion,
@@ -160,9 +161,30 @@ class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
     mensaje409: 'La incidencia ya no está disponible.',
   );
 
+  @override
+  Future<IncidenciaModel> resolverIncidencia(
+    int incidenciaId,
+    String solucion,
+  ) {
+    final request =
+        http.Request(
+            'PATCH',
+            Uri.parse('$_base/incidencias/$incidenciaId/solucion'),
+          )
+          ..headers['Content-Type'] = 'application/json'
+          ..body = jsonEncode({'solucion': solucion.trim()});
+    return _una(
+      request,
+      mensaje409: 'La incidencia ya no se puede resolver.',
+      // Explica si no es el técnico asignado.
+      mensaje403DelServidor: true,
+    );
+  }
+
   Future<IncidenciaModel> _una(
     http.Request request, {
     String? mensaje409,
+    bool mensaje403DelServidor = false,
   }) async {
     final response = await _enviar(request);
     if (response.statusCode != 200) {
@@ -170,6 +192,7 @@ class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
         response,
         mensaje404: 'El reporte ya no existe.',
         mensaje409: mensaje409,
+        mensaje403DelServidor: mensaje403DelServidor,
       );
     }
     try {
@@ -224,6 +247,7 @@ class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
     http.Response response, {
     String mensaje404 = 'El equipo no existe o está dado de baja.',
     String? mensaje409,
+    bool mensaje403DelServidor = false,
   }) {
     final body = _decodeBody(response.body);
 
@@ -235,7 +259,10 @@ class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
       case 401:
         throw const AuthException('Tu sesión expiró. Inicia sesión de nuevo.');
       case 403:
-        throw const ForbiddenException();
+        final mensaje = mensaje403DelServidor ? _mensaje(body) : null;
+        throw mensaje == null
+            ? const ForbiddenException()
+            : ForbiddenException(mensaje);
       case 404:
         throw NotFoundException(_mensaje(body) ?? mensaje404);
       case 409 when mensaje409 != null:
