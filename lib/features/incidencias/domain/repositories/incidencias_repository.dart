@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../../dominio/equipo_en_sitio.dart';
 import '../../../../dominio/filtro_incidencias.dart';
 import '../../../../dominio/incidencia.dart';
 import '../../../../dominio/nueva_incidencia.dart';
@@ -35,6 +36,9 @@ abstract class IncidenciasRepository {
     String texto, {
     required String idempotencyKey,
   });
+
+  /// HU-ST-09: el equipo de un QR y sus incidencias abiertas.
+  Future<EquipoEnSitio> consultarPorQr(String qrToken);
 
   /// HU-AL-07, HU-ST-03: un reporte con su historial de estados.
   Future<Incidencia> obtenerDetalle(int incidenciaId);

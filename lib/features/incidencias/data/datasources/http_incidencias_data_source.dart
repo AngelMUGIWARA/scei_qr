@@ -9,6 +9,7 @@ import '../../../../core/errors/app_exception.dart';
 import '../../../../dominio/filtro_incidencias.dart';
 import '../../../../dominio/foto_adjunta.dart';
 import '../../../../dominio/incidencia.dart';
+import '../../../equipos/data/models/equipo_model.dart';
 import '../models/incidencia_model.dart';
 import 'incidencias_remote_data_source.dart';
 
@@ -101,12 +102,19 @@ class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
 
   @override
   Future<List<IncidenciaModel>> listarIncidencias(FiltroIncidencias filtro) {
+    final historial = filtro.historial;
     final parametros = {
-      'estado': ?filtro.estado?.valorApi,
+      // HU-ST-07: el historial son las que resolvió quien consulta.
+      'estado': ?(historial
+          ? EstadoIncidencia.resuelta.valorApi
+          : filtro.estado?.valorApi),
       'laboratorio': ?filtro.laboratorio,
       'desde': ?filtro.inicio?.toUtc().toIso8601String(),
       'hasta': ?filtro.fin?.toUtc().toIso8601String(),
-      if (filtro.mias) 'asignadas': 'mias',
+      if (filtro.seccion != SeccionIncidencias.todas) 'asignadas': 'mias',
+      if (filtro.mias) 'abiertas': 'true',
+      if (historial) 'fechaDe': 'resolucion',
+      'q': ?filtro.busqueda,
     };
     final uri = Uri.parse('$_base/incidencias');
     return _listar(
@@ -198,6 +206,33 @@ class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
             'idempotencyKey': idempotencyKey,
           });
     return _una(request, mensaje409: 'La incidencia ya no admite notas.');
+  }
+
+  @override
+  Future<(EquipoModel, List<IncidenciaModel>)> consultarPorQr(
+    String qrToken,
+  ) async {
+    final response = await _enviar(
+      http.Request(
+        'GET',
+        Uri.parse('$_base/incidencias/qr/${Uri.encodeComponent(qrToken)}'),
+      ),
+    );
+    if (response.statusCode != 200) {
+      _throwHttpError(response, mensaje404: 'QR no válido o equipo inactivo.');
+    }
+    try {
+      final json = jsonDecode(response.body) as Map<String, dynamic>;
+      return (
+        EquipoModel.fromJson(json['equipo'] as Map<String, dynamic>),
+        [
+          for (final incidencia in json['incidencias'] as List)
+            IncidenciaModel.fromJson(incidencia as Map<String, dynamic>),
+        ],
+      );
+    } catch (_) {
+      throw const ServerException();
+    }
   }
 
   Future<IncidenciaModel> _una(

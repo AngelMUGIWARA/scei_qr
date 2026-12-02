@@ -179,12 +179,14 @@ void main() {
       'Mis incidencias envía asignadas=mias junto con los filtros',
       () async {
         await repo(<Object>[]).listarIncidencias(
-          const FiltroIncidencias(mias: true)
+          const FiltroIncidencias(seccion: SeccionIncidencias.mias)
               .conEstado(EstadoIncidencia.enAtencion)
               .conLaboratorio('A'),
         );
         expect(peticion.url.queryParameters, {
           'asignadas': 'mias',
+          // HU-ST-07: las resueltas pasan al historial.
+          'abiertas': 'true',
           'estado': 'EN_ATENCION',
           'laboratorio': 'A',
         });
@@ -195,7 +197,7 @@ void main() {
     );
 
     test('cambiar cualquier filtro conserva la sección', () {
-      const mias = FiltroIncidencias(mias: true);
+      const mias = FiltroIncidencias(seccion: SeccionIncidencias.mias);
       expect(mias.vacio, isTrue);
       expect(mias.conEstado(null).mias, isTrue);
       expect(mias.conLaboratorio(null).mias, isTrue);
@@ -584,6 +586,15 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    Future<void> elegirLaboratorio(WidgetTester tester, String opcion) async {
+      await tester.tap(
+        find.byKey(const Key('incidencias_filtro_laboratorio')).hitTestable(),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(opcion).last);
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('consulta solo las mías, al abrirla y cada vez que se entra', (
       tester,
     ) async {
@@ -606,12 +617,18 @@ void main() {
     });
 
     testWidgets('vacía, y sin resultados con filtros', (tester) async {
-      final repo = _PorSeccion(todas: [_incidencia(3)], mias: []);
+      final repo = _PorSeccion(todas: [_incidencia(3)], mias: [])
+        ..laboratorios = ['Lab A'];
       await montar(tester, repo, const HomeScreen());
       await tocar(tester, 'bandeja_mias');
       expect(find.byKey(const Key('mis_incidencias_vacio')), findsOneWidget);
+      // HU-ST-07: son las abiertas; el estado no se elige.
+      expect(
+        find.byKey(const Key('incidencias_filtro_estado')).hitTestable(),
+        findsNothing,
+      );
 
-      await elegirEstado(tester, 'Resuelta');
+      await elegirLaboratorio(tester, 'Lab A');
       expect(
         find.byKey(const Key('incidencias_sin_resultados')),
         findsOneWidget,
@@ -624,17 +641,19 @@ void main() {
     });
 
     testWidgets('cada sección conserva sus propios filtros', (tester) async {
-      final repo = _PorSeccion(todas: [_incidencia(3)], mias: [_mia]);
+      final repo = _PorSeccion(todas: [_incidencia(3)], mias: [_mia])
+        ..laboratorios = ['Lab A'];
       await montar(tester, repo, const HomeScreen());
       await elegirEstado(tester, 'Pendiente');
       await tocar(tester, 'bandeja_mias');
       expect(repo.filtros.last.mias, isTrue);
       expect(repo.filtros.last.estado, isNull);
 
-      await elegirEstado(tester, 'En atención');
+      await elegirLaboratorio(tester, 'Lab A');
       await tocar(tester, 'bandeja_todas');
       expect(repo.filtros.last.mias, isFalse);
       expect(repo.filtros.last.estado, EstadoIncidencia.pendiente);
+      expect(repo.filtros.last.laboratorio, isNull);
     });
 
     testWidgets('deslizar y error conservan la lista', (tester) async {

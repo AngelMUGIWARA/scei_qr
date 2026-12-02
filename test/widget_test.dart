@@ -13,6 +13,7 @@ import 'package:scei_qr/dominio/alumno.dart';
 import 'package:scei_qr/dominio/edicion_equipo.dart';
 import 'package:scei_qr/dominio/edicion_tecnico.dart';
 import 'package:scei_qr/dominio/equipo.dart';
+import 'package:scei_qr/dominio/equipo_en_sitio.dart';
 import 'package:scei_qr/dominio/filtro_incidencias.dart';
 import 'package:scei_qr/dominio/incidencia.dart';
 import 'package:scei_qr/dominio/nueva_incidencia.dart';
@@ -174,6 +175,10 @@ class _FakeIncidenciasRepository implements IncidenciasRepository {
     String texto, {
     required String idempotencyKey,
   }) async => throw UnimplementedError();
+
+  @override
+  Future<EquipoEnSitio> consultarPorQr(String qrToken) async =>
+      throw UnimplementedError();
 }
 
 class _FakeAlumnosRepository implements AlumnosRepository {

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../../dominio/equipo.dart';
 import '../../../equipos/domain/repositories/equipos_repository.dart';
 import '../../../equipos/domain/usecases/validar_qr_usecase.dart';
+import '../../../incidencias/presentation/screens/equipo_en_sitio_screen.dart';
 import '../../../incidencias/presentation/screens/reportar_incidencia_screen.dart';
 import '../../../usos/domain/usecases/registrar_uso_usecase.dart';
 import '../../../usos/presentation/screens/confirmar_uso_screen.dart';
@@ -27,6 +28,8 @@ typedef CamaraBuilder = Widget Function(
 ///
 /// [modoReporte]: cuando es `true`, el botón "Confirmar" navega a
 /// [ReportarIncidenciaScreen] en lugar de [ConfirmarUsoScreen] (HU-AL-06).
+/// [modoSoporte]: soporte confirma el equipo y ve sus incidencias abiertas
+/// (HU-ST-09).
 class EscanearQrScreen extends StatelessWidget {
   const EscanearQrScreen({
     super.key,
@@ -35,6 +38,7 @@ class EscanearQrScreen extends StatelessWidget {
     this.permisoCamara,
     this.camaraBuilder,
     this.modoReporte = false,
+    this.modoSoporte = false,
   });
 
   final ValidarQrUseCase? validarQrUseCase;
@@ -47,6 +51,9 @@ class EscanearQrScreen extends StatelessWidget {
   /// Cuando es `true`, al identificar el equipo navega a
   /// [ReportarIncidenciaScreen] en lugar de [ConfirmarUsoScreen] (HU-AL-06).
   final bool modoReporte;
+
+  /// HU-ST-09: al confirmar el equipo se ven sus incidencias abiertas.
+  final bool modoSoporte;
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +71,7 @@ class EscanearQrScreen extends StatelessWidget {
         camaraBuilder: camaraBuilder,
         registrarUsoUseCase: registrarUsoUseCase,
         modoReporte: modoReporte,
+        modoSoporte: modoSoporte,
       ),
     );
   }
@@ -74,6 +82,7 @@ class _EscanearQrBody extends StatelessWidget {
     this.camaraBuilder,
     this.registrarUsoUseCase,
     this.modoReporte = false,
+    this.modoSoporte = false,
   });
 
   final CamaraBuilder? camaraBuilder;
@@ -82,6 +91,7 @@ class _EscanearQrBody extends StatelessWidget {
   /// `true` → al confirmar el equipo se navega a
   /// [ReportarIncidenciaScreen] en lugar de [ConfirmarUsoScreen] (HU-AL-06).
   final bool modoReporte;
+  final bool modoSoporte;
 
   @override
   Widget build(BuildContext context) {
@@ -147,14 +157,20 @@ class _EscanearQrBody extends StatelessWidget {
           key: const Key('escaneo_equipo_encontrado'),
           equipo: provider.equipo!,
           modoReporte: modoReporte,
+          modoSoporte: modoSoporte,
           onEscanearOtro: provider.reintentar,
           onConfirmar: () {
+            if (modoSoporte) {
+              Navigator.of(context).push(
+                EquipoEnSitioScreen.ruta(provider.qrToken!, provider.equipo!),
+              );
+              return;
+            }
             // HU-AL-06: en modo reporte el equipo ya identificado alimenta
             // el formulario; no se inicia uso.
             if (modoReporte) {
-              Navigator.of(
-                context,
-              ).push(ReportarIncidenciaScreen.ruta(provider.equipo!));
+              Navigator.of(context)
+                  .push(ReportarIncidenciaScreen.ruta(provider.equipo!));
               return;
             }
             Navigator.of(context).push(
@@ -309,6 +325,7 @@ class _EquipoEncontrado extends StatelessWidget {
     required this.onEscanearOtro,
     required this.onConfirmar,
     this.modoReporte = false,
+    this.modoSoporte = false,
   });
 
   final Equipo equipo;
@@ -318,6 +335,9 @@ class _EquipoEncontrado extends StatelessWidget {
   /// `true` → el botón principal reporta incidencia (HU-AL-06) en lugar de
   /// confirmar el uso del equipo.
   final bool modoReporte;
+
+  /// HU-ST-09: el botón principal muestra las incidencias del equipo.
+  final bool modoSoporte;
 
   @override
   Widget build(BuildContext context) {
@@ -383,13 +403,25 @@ class _EquipoEncontrado extends StatelessWidget {
             FilledButton.icon(
               // HU-AL-06: clave propia en modo reporte para no reutilizar
               // la del alta de uso.
-              key: modoReporte
+              key: modoSoporte
+                  ? const Key('escaneo_ver_incidencias')
+                  : modoReporte
                   ? const Key('escaneo_reportar_incidencia')
                   : const Key('escaneo_confirmar_uso'),
               onPressed: onConfirmar,
-              icon: Icon(modoReporte ? Icons.report_problem : Icons.check),
+              icon: Icon(
+                modoSoporte
+                    ? Icons.build_circle_outlined
+                    : modoReporte
+                    ? Icons.report_problem
+                    : Icons.check,
+              ),
               label: Text(
-                modoReporte ? 'Reportar incidencia' : 'Confirmar uso',
+                modoSoporte
+                    ? 'Ver incidencias del equipo'
+                    : modoReporte
+                    ? 'Reportar incidencia'
+                    : 'Confirmar uso',
               ),
             ),
             const SizedBox(height: 8),

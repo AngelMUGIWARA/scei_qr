@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:scei_qr/dominio/equipo.dart';
+import 'package:scei_qr/dominio/equipo_en_sitio.dart';
 import 'package:scei_qr/dominio/filtro_incidencias.dart';
 import 'package:scei_qr/dominio/foto_adjunta.dart';
 import 'package:scei_qr/dominio/incidencia.dart';
@@ -88,6 +89,19 @@ class FakeIncidenciasRepository implements IncidenciasRepository {
     final fallo = errorTomar;
     if (fallo != null) throw fallo;
     return tomada!;
+  }
+
+  /// HU-ST-09: lo que devuelve la consulta por QR, o el error si existe.
+  EquipoEnSitio? enSitio;
+  Object? errorQr;
+  final List<String> qrConsultados = [];
+
+  @override
+  Future<EquipoEnSitio> consultarPorQr(String qrToken) async {
+    qrConsultados.add(qrToken);
+    final fallo = errorQr;
+    if (fallo != null) throw fallo;
+    return enSitio!;
   }
 
   /// HU-ST-06: lo que devuelve agregar nota, o el error si existe.

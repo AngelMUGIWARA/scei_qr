@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../../dominio/equipo_en_sitio.dart';
 import '../../../../dominio/filtro_incidencias.dart';
 import '../../../../dominio/incidencia.dart';
 import '../../../../dominio/nueva_incidencia.dart';
@@ -59,6 +60,15 @@ class IncidenciasRepositoryImpl implements IncidenciasRepository {
     texto,
     idempotencyKey: idempotencyKey,
   )).toEntity();
+
+  @override
+  Future<EquipoEnSitio> consultarPorQr(String qrToken) async {
+    final (equipo, abiertas) = await _remote.consultarPorQr(qrToken);
+    return EquipoEnSitio(
+      equipo: equipo.toEntity(),
+      abiertas: [for (final incidencia in abiertas) incidencia.toEntity()],
+    );
+  }
 
   @override
   Future<Incidencia> obtenerDetalle(int incidenciaId) async =>

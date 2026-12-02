@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../../../../dominio/filtro_incidencias.dart';
 import '../../../../dominio/foto_adjunta.dart';
+import '../../../equipos/data/models/equipo_model.dart';
 import '../models/incidencia_model.dart';
 import '../../../../dominio/incidencia.dart';
 
@@ -37,6 +38,9 @@ abstract class IncidenciasRemoteDataSource {
     String texto, {
     required String idempotencyKey,
   });
+
+  /// HU-ST-09: `GET /incidencias/qr/{token}`: el equipo y sus abiertas.
+  Future<(EquipoModel, List<IncidenciaModel>)> consultarPorQr(String qrToken);
 
   /// HU-AL-07: `GET /incidencias/{id}`.
   Future<IncidenciaModel> obtenerDetalle(int incidenciaId);

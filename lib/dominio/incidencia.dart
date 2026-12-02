@@ -116,6 +116,7 @@ class Incidencia {
     this.alumnoNombre,
     this.tecnicoId,
     this.tecnicoNombre,
+    this.resueltaEn,
   });
 
   final int id;
@@ -166,8 +167,12 @@ class Incidencia {
   bool sePuedeResolver(int usuarioId) =>
       estado == EstadoIncidencia.enAtencion && tecnicoId == usuarioId;
 
-  /// HU-ST-06: cuándo se resolvió, según el historial del detalle.
+  /// HU-ST-07: cuándo se resolvió, según el servidor (también en listas).
+  final DateTime? resueltaEn;
+
+  /// HU-ST-06: cuándo se resolvió; sin dato del servidor, según el historial.
   DateTime? get fechaResolucion {
+    if (resueltaEn case final fecha?) return fecha;
     for (final cambio in historial.reversed) {
       if (cambio.nuevo == EstadoIncidencia.resuelta) return cambio.fecha;
     }

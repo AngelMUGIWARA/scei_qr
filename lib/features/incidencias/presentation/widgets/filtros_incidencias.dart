@@ -30,7 +30,8 @@ Future<DateTimeRange?> elegirRango(
   );
 }
 
-/// HU-ST-02: filtros por estado, laboratorio y fecha.
+/// HU-ST-02 y HU-ST-07: filtros por estado, laboratorio y fecha; en el
+/// historial, búsqueda por folio o equipo y fecha de resolución.
 class FiltrosIncidencias extends StatelessWidget {
   const FiltrosIncidencias({
     super.key,
@@ -48,20 +49,30 @@ class FiltrosIncidencias extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Column(
         children: [
+          if (filtro.historial)
+            _Busqueda(
+              // Al limpiar o buscar se vuelve a leer del filtro.
+              key: ValueKey(filtro.busqueda),
+              provider: provider,
+            ),
           Row(
             children: [
-              Expanded(
-                child: _Selector<EstadoIncidencia>(
-                  llave: 'incidencias_filtro_estado',
-                  etiqueta: 'Estado',
-                  valor: filtro.estado,
-                  opciones: EstadoIncidencia.values,
-                  texto: (estado) => estado.etiqueta,
-                  alCambiar: (estado) =>
-                      provider.filtrar(filtro.conEstado(estado)),
+              // Mis incidencias son las abiertas y el historial las
+              // resueltas: el estado ya está dado.
+              if (filtro.seccion == SeccionIncidencias.todas) ...[
+                Expanded(
+                  child: _Selector<EstadoIncidencia>(
+                    llave: 'incidencias_filtro_estado',
+                    etiqueta: 'Estado',
+                    valor: filtro.estado,
+                    opciones: EstadoIncidencia.values,
+                    texto: (estado) => estado.etiqueta,
+                    alCambiar: (estado) =>
+                        provider.filtrar(filtro.conEstado(estado)),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: _Selector<String>(
                   llave: 'incidencias_filtro_laboratorio',
@@ -84,7 +95,11 @@ class FiltrosIncidencias extends StatelessWidget {
                     key: const Key('incidencias_filtro_fechas'),
                     onPressed: () => _elegirFechas(context, filtro),
                     icon: const Icon(Icons.date_range),
-                    label: Text(_rango(filtro)),
+                    label: Text(
+                      filtro.historial
+                          ? 'Resueltas: ${_rango(filtro)}'
+                          : _rango(filtro),
+                    ),
                   ),
                 ),
               ),
@@ -128,6 +143,66 @@ class FiltrosIncidencias extends StatelessWidget {
     return DateUtils.isSameDay(desde, hasta)
         ? dia(desde)
         : '${dia(desde)} - ${dia(hasta)}';
+  }
+}
+
+/// HU-ST-07: busca al enviar; vacía quita la búsqueda.
+class _Busqueda extends StatefulWidget {
+  const _Busqueda({super.key, required this.provider});
+
+  final IncidenciasSoporteProvider provider;
+
+  @override
+  State<_Busqueda> createState() => _BusquedaState();
+}
+
+class _BusquedaState extends State<_Busqueda> {
+  late final TextEditingController _texto = TextEditingController(
+    text: widget.provider.filtro.busqueda,
+  );
+
+  @override
+  void dispose() {
+    _texto.dispose();
+    super.dispose();
+  }
+
+  void _buscar(String? valor) {
+    final provider = widget.provider;
+    provider.filtrar(provider.filtro.conBusqueda(valor));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: TextField(
+        key: const Key('historial_buscar'),
+        controller: _texto,
+        maxLength: 100,
+        textInputAction: TextInputAction.search,
+        onSubmitted: _buscar,
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(
+          labelText: 'Buscar por folio o equipo',
+          hintText: 'INC-2026-0005 o PC-LAB1-01',
+          border: const OutlineInputBorder(),
+          counterText: '',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: _texto.text.isEmpty
+              ? null
+              : IconButton(
+                  key: const Key('historial_buscar_limpiar'),
+                  tooltip: 'Quitar búsqueda',
+                  icon: const Icon(Icons.clear),
+                  onPressed: () {
+                    _texto.clear();
+                    _buscar(null);
+                  },
+                ),
+        ),
+      ),
+    );
   }
 }
 
