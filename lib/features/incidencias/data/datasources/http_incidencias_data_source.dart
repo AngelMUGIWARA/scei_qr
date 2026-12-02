@@ -181,6 +181,25 @@ class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
     );
   }
 
+  @override
+  Future<IncidenciaModel> agregarNota(
+    int incidenciaId,
+    String texto, {
+    required String idempotencyKey,
+  }) {
+    final request =
+        http.Request(
+            'POST',
+            Uri.parse('$_base/incidencias/$incidenciaId/notas'),
+          )
+          ..headers['Content-Type'] = 'application/json'
+          ..body = jsonEncode({
+            'texto': texto.trim(),
+            'idempotencyKey': idempotencyKey,
+          });
+    return _una(request, mensaje409: 'La incidencia ya no admite notas.');
+  }
+
   Future<IncidenciaModel> _una(
     http.Request request, {
     String? mensaje409,

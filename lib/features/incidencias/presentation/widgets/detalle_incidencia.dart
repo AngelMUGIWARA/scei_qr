@@ -63,6 +63,24 @@ class DetalleIncidencia extends StatelessWidget {
               key: const Key('detalle_reporte_fecha_resolucion'),
             ),
         ],
+        if (detalle.notas.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text('Notas', style: titulo, key: const Key('detalle_notas')),
+          for (final (i, nota) in detalle.notas.indexed)
+            ListTile(
+              key: Key('detalle_nota_$i'),
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.sticky_note_2_outlined),
+              minLeadingWidth: 24,
+              title: Text(nota.texto),
+              subtitle: Text(
+                [
+                  fechaHoraReporte(nota.fecha),
+                  if (nota.autor != null) nota.autor!,
+                ].join(' · '),
+              ),
+            ),
+        ],
         const SizedBox(height: 16),
         Text('Historial de estados', style: titulo),
         if (detalle.historial.isEmpty)

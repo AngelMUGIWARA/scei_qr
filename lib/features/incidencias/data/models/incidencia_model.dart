@@ -41,6 +41,7 @@ class IncidenciaModel {
     this.tieneFoto = false,
     this.solucion,
     this.historial = const [],
+    this.notas = const [],
     this.laboratorio,
     this.alumnoNombre,
     this.tecnicoId,
@@ -60,6 +61,7 @@ class IncidenciaModel {
   final bool tieneFoto;
   final String? solucion;
   final List<CambioEstado> historial;
+  final List<NotaIncidencia> notas;
   final String? laboratorio;
   final String? alumnoNombre;
   final int? tecnicoId;
@@ -77,6 +79,7 @@ class IncidenciaModel {
     final rawFecha = json['creadaEn'];
     final rawSolucion = json['solucion'];
     final rawHistorial = json['historial'];
+    final rawNotas = json['notas'];
     final rawAlumno = json['reportadaPor'];
     final rawTecnicoId = json['atendidaPorId'];
     final rawTecnico = json['atendidaPor'];
@@ -124,6 +127,9 @@ class IncidenciaModel {
       historial: rawHistorial is List
           ? [for (final cambio in rawHistorial) _cambio(cambio)]
           : const [],
+      notas: rawNotas is List
+          ? [for (final nota in rawNotas) _nota(nota)]
+          : const [],
       laboratorio: laboratorio,
       alumnoNombre: rawAlumno is Map<String, dynamic>
           ? _texto(rawAlumno['fullName'])
@@ -149,6 +155,7 @@ class IncidenciaModel {
     tieneFoto: tieneFoto,
     solucion: solucion,
     historial: historial,
+    notas: notas,
     laboratorio: laboratorio,
     alumnoNombre: alumnoNombre,
     tecnicoId: tecnicoId,
@@ -157,6 +164,18 @@ class IncidenciaModel {
 
   static String? _texto(Object? valor) =>
       valor is String && valor.trim().isNotEmpty ? valor.trim() : null;
+
+  static NotaIncidencia _nota(Object? json) {
+    if (json is! Map<String, dynamic>) {
+      throw const FormatException('Nota inválida');
+    }
+    final autor = json['autor'];
+    return NotaIncidencia(
+      texto: json['texto'] as String,
+      fecha: DateTime.parse(json['fecha'] as String),
+      autor: autor is Map<String, dynamic> ? _texto(autor['fullName']) : null,
+    );
+  }
 
   static CambioEstado _cambio(Object? json) {
     if (json is! Map<String, dynamic>) {

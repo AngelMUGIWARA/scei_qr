@@ -50,6 +50,17 @@ class IncidenciasRepositoryImpl implements IncidenciasRepository {
       (await _remote.resolverIncidencia(incidenciaId, solucion)).toEntity();
 
   @override
+  Future<Incidencia> agregarNota(
+    int incidenciaId,
+    String texto, {
+    required String idempotencyKey,
+  }) async => (await _remote.agregarNota(
+    incidenciaId,
+    texto,
+    idempotencyKey: idempotencyKey,
+  )).toEntity();
+
+  @override
   Future<Incidencia> obtenerDetalle(int incidenciaId) async =>
       (await _remote.obtenerDetalle(incidenciaId)).toEntity();
 

@@ -167,6 +167,13 @@ class _FakeIncidenciasRepository implements IncidenciasRepository {
     int incidenciaId,
     String solucion,
   ) async => throw UnimplementedError();
+
+  @override
+  Future<Incidencia> agregarNota(
+    int incidenciaId,
+    String texto, {
+    required String idempotencyKey,
+  }) async => throw UnimplementedError();
 }
 
 class _FakeAlumnosRepository implements AlumnosRepository {

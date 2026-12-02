@@ -149,13 +149,14 @@ Base: `/api/v1`. Todas las rutas protegidas envían `Authorization: Bearer <jwt>
 | GET | `/usos/historial?equipoId=` | ADMIN | HU-AD-08 |
 | POST | `/incidencias` | ALUMNO | HU-AL-06 (multipart: `equipoId`, `tipo`, `descripcion`, `idempotencyKey` y `foto` opcionales; responde con `folio`) |
 | GET | `/incidencias/:id/foto` | alumno que reportó, SOPORTE, ADMIN | HU-AL-08 (imagen privada; jpg, png o webp de hasta 5 MB) |
-| GET | `/incidencias/:id` | alumno que reportó, SOPORTE, ADMIN | HU-AL-07 (detalle con `historial` de estados) |
+| GET | `/incidencias/:id` | alumno que reportó, SOPORTE, ADMIN | HU-AL-07, HU-ST-06 (detalle con `historial` de estados y `notas`) |
 | GET | `/incidencias/mis-reportes` | ALUMNO | HU-AL-07 |
 | GET | `/incidencias?estado=&laboratorio=&desde=&hasta=&asignadas=mias` | SOPORTE, ADMIN | HU-ST-02, HU-ST-04, HU-AD-09 (`desde` incluido, `hasta` no) |
 | GET | `/incidencias/laboratorios` | SOPORTE, ADMIN | HU-ST-02 |
 | PATCH | `/incidencias/:id/tomar` | SOPORTE | HU-ST-04 (PENDIENTE → EN_ATENCION; repetirla el mismo técnico es correcto, 409 si la tomó otro) |
 | PATCH | `/incidencias/:id/estado` | SOPORTE | HU-ST-05 (PENDIENTE → EN_ATENCION; para resolver se usa `/solucion`) |
 | PATCH | `/incidencias/:id/solucion` | SOPORTE asignado | HU-ST-05, HU-ST-06 (→ RESUELTA con solución obligatoria; repetirla igual es correcto) |
+| POST | `/incidencias/:id/notas` | SOPORTE | HU-ST-06 (solo resueltas; texto de 1 a 1000 caracteres; `idempotencyKey` opcional evita duplicados; responde el detalle) |
 | GET | `/incidencias/historial` | SOPORTE | HU-ST-07 |
 | GET | `/reportes/estadisticas` | ADMIN | HU-AD-10 |
 | GET | `/reportes/exportar?format=xlsx\|pdf` | ADMIN | HU-AD-11 |

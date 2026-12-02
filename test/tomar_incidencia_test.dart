@@ -20,6 +20,7 @@ import 'package:scei_qr/features/auth/presentation/screens/home_screen.dart';
 import 'package:scei_qr/features/incidencias/data/datasources/http_incidencias_data_source.dart';
 import 'package:scei_qr/features/incidencias/data/repositories/incidencias_repository_impl.dart';
 import 'package:scei_qr/features/incidencias/domain/repositories/incidencias_repository.dart';
+import 'package:scei_qr/features/incidencias/domain/usecases/agregar_nota_usecase.dart';
 import 'package:scei_qr/features/incidencias/domain/usecases/obtener_detalle_reporte_usecase.dart';
 import 'package:scei_qr/features/incidencias/domain/usecases/resolver_incidencia_usecase.dart';
 import 'package:scei_qr/features/incidencias/domain/usecases/tomar_incidencia_usecase.dart';
@@ -209,6 +210,7 @@ void main() {
           obtenerDetalle: ObtenerDetalleReporteUseCase(repo),
           tomar: TomarIncidenciaUseCase(repo),
           resolver: ResolverIncidenciaUseCase(repo),
+          agregarNota: AgregarNotaUseCase(repo),
         );
 
     test('al tomarla consulta cómo quedó', () async {
