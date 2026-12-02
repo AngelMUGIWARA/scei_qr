@@ -154,8 +154,8 @@ Base: `/api/v1`. Todas las rutas protegidas envían `Authorization: Bearer <jwt>
 | GET | `/incidencias?estado=&laboratorio=&desde=&hasta=&asignadas=mias` | SOPORTE, ADMIN | HU-ST-02, HU-ST-04, HU-AD-09 (`desde` incluido, `hasta` no) |
 | GET | `/incidencias/laboratorios` | SOPORTE, ADMIN | HU-ST-02 |
 | PATCH | `/incidencias/:id/tomar` | SOPORTE | HU-ST-04 (PENDIENTE → EN_ATENCION; repetirla el mismo técnico es correcto, 409 si la tomó otro) |
-| PATCH | `/incidencias/:id/estado` | SOPORTE | HU-ST-05 |
-| PATCH | `/incidencias/:id/solucion` | SOPORTE | HU-ST-06 (→ RESUELTA + texto solución) |
+| PATCH | `/incidencias/:id/estado` | SOPORTE | HU-ST-05 (PENDIENTE → EN_ATENCION; para resolver se usa `/solucion`) |
+| PATCH | `/incidencias/:id/solucion` | SOPORTE asignado | HU-ST-05, HU-ST-06 (→ RESUELTA con solución obligatoria; repetirla igual es correcto) |
 | GET | `/incidencias/historial` | SOPORTE | HU-ST-07 |
 | GET | `/reportes/estadisticas` | ADMIN | HU-AD-10 |
 | GET | `/reportes/exportar?format=xlsx\|pdf` | ADMIN | HU-AD-11 |

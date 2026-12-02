@@ -131,8 +131,7 @@ class _FakeUsosRepository implements UsosRepository {
     String qrToken, {
     required String accessToken,
     String? idempotencyKey,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 }
 
 class _FakeIncidenciasRepository implements IncidenciasRepository {
@@ -162,6 +161,12 @@ class _FakeIncidenciasRepository implements IncidenciasRepository {
   @override
   Future<Incidencia> tomarIncidencia(int incidenciaId) async =>
       throw UnimplementedError();
+
+  @override
+  Future<Incidencia> resolverIncidencia(
+    int incidenciaId,
+    String solucion,
+  ) async => throw UnimplementedError();
 }
 
 class _FakeAlumnosRepository implements AlumnosRepository {

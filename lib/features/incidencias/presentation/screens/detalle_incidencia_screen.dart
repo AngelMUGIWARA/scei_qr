@@ -8,14 +8,15 @@ import '../../../../presentacion/acceso/ruta_protegida.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/repositories/incidencias_repository.dart';
 import '../../domain/usecases/obtener_detalle_reporte_usecase.dart';
+import '../../domain/usecases/resolver_incidencia_usecase.dart';
 import '../../domain/usecases/tomar_incidencia_usecase.dart';
 import '../providers/detalle_incidencia_provider.dart';
-import '../widgets/barra_tomar.dart';
+import '../widgets/barra_acciones.dart';
 import '../widgets/detalle_incidencia.dart';
 import '../widgets/vista_consulta.dart';
 
-/// HU-ST-03 y HU-ST-04: detalle de una incidencia con la computadora y su
-/// ubicación, y tomarla para atenderla.
+/// HU-ST-03 a HU-ST-06: detalle de una incidencia con la computadora y su
+/// ubicación, tomarla y resolverla.
 class DetalleIncidenciaScreen extends StatelessWidget {
   const DetalleIncidenciaScreen({super.key, required this.incidencia});
 
@@ -45,6 +46,7 @@ class DetalleIncidenciaScreen extends StatelessWidget {
           incidenciaId: incidencia.id,
           obtenerDetalle: ObtenerDetalleReporteUseCase(repository),
           tomar: TomarIncidenciaUseCase(repository),
+          resolver: ResolverIncidenciaUseCase(repository),
         )..cargar();
       },
       child: Builder(
@@ -59,15 +61,21 @@ class DetalleIncidenciaScreen extends StatelessWidget {
               contenido: (detalle) =>
                   DetalleIncidencia(detalle: detalle, paraSoporte: true),
             ),
-            bottomNavigationBar: BarraTomar(
-              provider: provider,
-              permitido:
-                  ReglaAcceso.validarSesion(
-                    context.watch<AuthProvider>().session,
-                    Permiso.atenderIncidencia,
-                    DateTime.now(),
-                  ) ==
-                  null,
+            bottomNavigationBar: Builder(
+              builder: (context) {
+                final sesion = context.watch<AuthProvider>().session;
+                return BarraAcciones(
+                  provider: provider,
+                  usuarioId: sesion?.usuarioId,
+                  permitido:
+                      ReglaAcceso.validarSesion(
+                        sesion,
+                        Permiso.atenderIncidencia,
+                        DateTime.now(),
+                      ) ==
+                      null,
+                );
+              },
             ),
           );
         },

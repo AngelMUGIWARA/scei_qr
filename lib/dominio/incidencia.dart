@@ -146,6 +146,18 @@ class Incidencia {
   final int? tecnicoId;
   final String? tecnicoNombre;
 
+  /// HU-ST-05: solo quien la atiende puede resolverla.
+  bool sePuedeResolver(int usuarioId) =>
+      estado == EstadoIncidencia.enAtencion && tecnicoId == usuarioId;
+
+  /// HU-ST-06: cuándo se resolvió, según el historial del detalle.
+  DateTime? get fechaResolucion {
+    for (final cambio in historial.reversed) {
+      if (cambio.nuevo == EstadoIncidencia.resuelta) return cambio.fecha;
+    }
+    return null;
+  }
+
   /// HU-ST-04: pendiente, o en atención sin nadie que la atienda.
   bool get sePuedeTomar => switch (estado) {
     EstadoIncidencia.pendiente => true,

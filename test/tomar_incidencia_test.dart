@@ -21,6 +21,7 @@ import 'package:scei_qr/features/incidencias/data/datasources/http_incidencias_d
 import 'package:scei_qr/features/incidencias/data/repositories/incidencias_repository_impl.dart';
 import 'package:scei_qr/features/incidencias/domain/repositories/incidencias_repository.dart';
 import 'package:scei_qr/features/incidencias/domain/usecases/obtener_detalle_reporte_usecase.dart';
+import 'package:scei_qr/features/incidencias/domain/usecases/resolver_incidencia_usecase.dart';
 import 'package:scei_qr/features/incidencias/domain/usecases/tomar_incidencia_usecase.dart';
 import 'package:scei_qr/features/incidencias/presentation/providers/consulta_provider.dart';
 import 'package:scei_qr/features/incidencias/presentation/providers/detalle_incidencia_provider.dart';
@@ -207,6 +208,7 @@ void main() {
           incidenciaId: 5,
           obtenerDetalle: ObtenerDetalleReporteUseCase(repo),
           tomar: TomarIncidenciaUseCase(repo),
+          resolver: ResolverIncidenciaUseCase(repo),
         );
 
     test('al tomarla consulta cómo quedó', () async {
@@ -313,7 +315,7 @@ void main() {
       final p = provider(repo);
       await p.cargar();
       await p.tomar();
-      expect(p.aviso, 'No se pudo tomar la incidencia. Inténtalo de nuevo.');
+      expect(p.aviso, 'No se pudo completar la acción. Inténtalo de nuevo.');
       expect(p.tomando, isFalse);
     });
 
@@ -540,14 +542,14 @@ void main() {
       await abrirDetalle(tester, repo);
       await tocar(tester, 'tomar_boton');
       await tocar(tester, 'tomar_confirmar');
-      expect(find.byKey(const Key('tomar_aviso')), findsOneWidget);
+      expect(find.byKey(const Key('acciones_aviso')), findsOneWidget);
 
       repo
         ..errorTomar = null
         ..detalle = _mia;
       await tocar(tester, 'tomar_boton');
       await tocar(tester, 'tomar_confirmar');
-      expect(find.byKey(const Key('tomar_aviso')), findsNothing);
+      expect(find.byKey(const Key('acciones_aviso')), findsNothing);
       expect(find.byKey(const Key('tomar_confirmacion')), findsOneWidget);
     });
 

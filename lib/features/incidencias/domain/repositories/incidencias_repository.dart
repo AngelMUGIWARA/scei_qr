@@ -24,6 +24,10 @@ abstract class IncidenciasRepository {
   /// correcto.
   Future<Incidencia> tomarIncidencia(int incidenciaId);
 
+  /// HU-ST-05 y HU-ST-06: el técnico asignado la resuelve con la solución.
+  /// Repetirla con la misma solución es correcto.
+  Future<Incidencia> resolverIncidencia(int incidenciaId, String solucion);
+
   /// HU-AL-07, HU-ST-03: un reporte con su historial de estados.
   Future<Incidencia> obtenerDetalle(int incidenciaId);
 
