@@ -90,6 +90,23 @@ class FakeIncidenciasRepository implements IncidenciasRepository {
     return tomada!;
   }
 
+  /// HU-ST-06: lo que devuelve agregar nota, o el error si existe.
+  Incidencia? conNota;
+  Object? errorNota;
+  final List<(int, String, String)> notas = [];
+
+  @override
+  Future<Incidencia> agregarNota(
+    int incidenciaId,
+    String texto, {
+    required String idempotencyKey,
+  }) async {
+    notas.add((incidenciaId, texto, idempotencyKey));
+    final fallo = errorNota;
+    if (fallo != null) throw fallo;
+    return conNota!;
+  }
+
   /// HU-ST-05: lo que devuelve resolver, o el error si existe.
   Incidencia? resuelta;
   Object? errorResolver;

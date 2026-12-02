@@ -28,6 +28,14 @@ abstract class IncidenciasRepository {
   /// Repetirla con la misma solución es correcto.
   Future<Incidencia> resolverIncidencia(int incidenciaId, String solucion);
 
+  /// HU-ST-06: agrega una nota a una incidencia resuelta y devuelve el
+  /// detalle. Repetirla con la misma [idempotencyKey] no la duplica.
+  Future<Incidencia> agregarNota(
+    int incidenciaId,
+    String texto, {
+    required String idempotencyKey,
+  });
+
   /// HU-AL-07, HU-ST-03: un reporte con su historial de estados.
   Future<Incidencia> obtenerDetalle(int incidenciaId);
 

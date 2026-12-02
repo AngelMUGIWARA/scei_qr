@@ -7,6 +7,7 @@ import '../../../../dominio/regla_acceso.dart';
 import '../../../../presentacion/acceso/ruta_protegida.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/repositories/incidencias_repository.dart';
+import '../../domain/usecases/agregar_nota_usecase.dart';
 import '../../domain/usecases/obtener_detalle_reporte_usecase.dart';
 import '../../domain/usecases/resolver_incidencia_usecase.dart';
 import '../../domain/usecases/tomar_incidencia_usecase.dart';
@@ -16,7 +17,7 @@ import '../widgets/detalle_incidencia.dart';
 import '../widgets/vista_consulta.dart';
 
 /// HU-ST-03 a HU-ST-06: detalle de una incidencia con la computadora y su
-/// ubicación, tomarla y resolverla.
+/// ubicación, tomarla, resolverla y agregar notas.
 class DetalleIncidenciaScreen extends StatelessWidget {
   const DetalleIncidenciaScreen({super.key, required this.incidencia});
 
@@ -47,6 +48,7 @@ class DetalleIncidenciaScreen extends StatelessWidget {
           obtenerDetalle: ObtenerDetalleReporteUseCase(repository),
           tomar: TomarIncidenciaUseCase(repository),
           resolver: ResolverIncidenciaUseCase(repository),
+          agregarNota: AgregarNotaUseCase(repository),
         )..cargar();
       },
       child: Builder(

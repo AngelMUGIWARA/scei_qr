@@ -84,6 +84,17 @@ class CambioEstado {
   final String? autor;
 }
 
+/// HU-ST-06: nota agregada después de resolver la incidencia.
+class NotaIncidencia {
+  const NotaIncidencia({required this.texto, required this.fecha, this.autor});
+
+  final String texto;
+  final DateTime fecha;
+
+  /// Nombre de quien la escribió, si su cuenta aún existe.
+  final String? autor;
+}
+
 /// Entidad de dominio que representa una incidencia reportada.
 class Incidencia {
   const Incidencia({
@@ -100,6 +111,7 @@ class Incidencia {
     this.tieneFoto = false,
     this.solucion,
     this.historial = const [],
+    this.notas = const [],
     this.laboratorio,
     this.alumnoNombre,
     this.tecnicoId,
@@ -136,6 +148,10 @@ class Incidencia {
   /// en el detalle.
   final List<CambioEstado> historial;
 
+  /// HU-ST-06: notas posteriores al cierre, de la más antigua a la más
+  /// reciente. Solo vienen en el detalle.
+  final List<NotaIncidencia> notas;
+
   /// HU-ST-02: laboratorio del equipo, si lo tiene.
   final String? laboratorio;
 
@@ -157,6 +173,9 @@ class Incidencia {
     }
     return null;
   }
+
+  /// HU-ST-06: después de resolverla, lo nuevo se agrega como nota.
+  bool get admiteNotas => estado == EstadoIncidencia.resuelta;
 
   /// HU-ST-04: pendiente, o en atención sin nadie que la atienda.
   bool get sePuedeTomar => switch (estado) {

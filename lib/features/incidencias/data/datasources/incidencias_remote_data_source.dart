@@ -31,6 +31,13 @@ abstract class IncidenciasRemoteDataSource {
   /// HU-ST-05: `PATCH /incidencias/{id}/solucion`.
   Future<IncidenciaModel> resolverIncidencia(int incidenciaId, String solucion);
 
+  /// HU-ST-06: `POST /incidencias/{id}/notas`; devuelve el detalle.
+  Future<IncidenciaModel> agregarNota(
+    int incidenciaId,
+    String texto, {
+    required String idempotencyKey,
+  });
+
   /// HU-AL-07: `GET /incidencias/{id}`.
   Future<IncidenciaModel> obtenerDetalle(int incidenciaId);
 
