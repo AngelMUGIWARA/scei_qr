@@ -46,6 +46,7 @@ class IncidenciaModel {
     this.alumnoNombre,
     this.tecnicoId,
     this.tecnicoNombre,
+    this.resueltaEn,
   });
 
   final int id;
@@ -66,6 +67,7 @@ class IncidenciaModel {
   final String? alumnoNombre;
   final int? tecnicoId;
   final String? tecnicoNombre;
+  final DateTime? resueltaEn;
 
   factory IncidenciaModel.fromJson(Map<String, dynamic> json) {
     final rawId = json['id'];
@@ -83,6 +85,7 @@ class IncidenciaModel {
     final rawAlumno = json['reportadaPor'];
     final rawTecnicoId = json['atendidaPorId'];
     final rawTecnico = json['atendidaPor'];
+    final rawResuelta = json['resueltaEn'];
 
     if (rawId is! num ||
         rawFolio is! String ||
@@ -138,6 +141,7 @@ class IncidenciaModel {
       tecnicoNombre: rawTecnico is Map<String, dynamic>
           ? _texto(rawTecnico['fullName'])
           : null,
+      resueltaEn: rawResuelta is String ? DateTime.parse(rawResuelta) : null,
     );
   }
 
@@ -160,6 +164,7 @@ class IncidenciaModel {
     alumnoNombre: alumnoNombre,
     tecnicoId: tecnicoId,
     tecnicoNombre: tecnicoNombre,
+    resueltaEn: resueltaEn,
   );
 
   static String? _texto(Object? valor) =>

@@ -19,13 +19,15 @@
 ---
 
 ### Criterios de Aceptación (Confirmation / Pruebas)
-- [ ] Al escanear un QR válido se muestran los datos del equipo y sus incidencias abiertas.
-- [ ] Si el equipo tiene una incidencia pendiente, se ofrece tomarla directamente.
-- [ ] Un QR inválido muestra un mensaje claro y permite reintentar.
+- [x] Al escanear un QR válido se muestran los datos del equipo y sus incidencias abiertas.
+- [x] Si el equipo tiene una incidencia pendiente, se ofrece tomarla directamente.
+- [x] Un QR inválido muestra un mensaje claro y permite reintentar.
 
 ---
 
 ### Tareas de Ingeniería (Engineering Tasks)
-- [ ] Reutilizar el componente de escaneo QR de la app de alumno.
-- [ ] Endpoint para consultar equipo e incidencias abiertas a partir del QR.
-- [ ] Agregar la acción rápida "tomar incidencia" desde el resultado del escaneo.
+- [x] Reutilizar el componente de escaneo QR de la app de alumno.
+- [x] Endpoint para consultar equipo e incidencias abiertas a partir del QR.
+- [x] Agregar la acción rápida "tomar incidencia" desde el resultado del escaneo.
+
+> **Implementación:** botón **Escanear QR** en la pantalla de soporte. El escáner del alumno valida el código y, al confirmar el equipo, `GET /incidencias/qr/{token}` devuelve el equipo y sus abiertas en una sola consulta. Las pendientes se toman ahí mismo con confirmación; al tocar una se abre su detalle para resolverla.

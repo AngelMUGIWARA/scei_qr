@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../dominio/filtro_incidencias.dart';
 import '../../../../dominio/incidencia.dart';
 import '../../domain/repositories/incidencias_repository.dart';
 import '../../domain/usecases/listar_incidencias_usecase.dart';
@@ -12,8 +13,8 @@ import 'detalle_incidencia.dart';
 import 'filtros_incidencias.dart';
 import 'vista_consulta.dart';
 
-/// HU-ST-02 y HU-ST-04: incidencias reportadas y las asignadas a este técnico,
-/// cada sección con sus filtros.
+/// HU-ST-02, HU-ST-04 y HU-ST-07: incidencias reportadas, las abiertas que
+/// atiende este técnico y las que ya resolvió, cada sección con sus filtros.
 class BandejaSoporte extends StatefulWidget {
   const BandejaSoporte({super.key, this.selectorRango = elegirRango});
 
@@ -37,11 +38,11 @@ class _BandejaSoporteState extends State<BandejaSoporte>
     super.initState();
     final repository = context.read<IncidenciasRepository>();
     _secciones = [
-      for (final mias in [false, true])
+      for (final seccion in SeccionIncidencias.values)
         IncidenciasSoporteProvider(
           listarIncidencias: ListarIncidenciasUseCase(repository),
           listarLaboratorios: ListarLaboratoriosUseCase(repository),
-          mias: mias,
+          seccion: seccion,
         ),
     ];
     _tabs = TabController(length: _secciones.length, vsync: this)
@@ -82,6 +83,7 @@ class _BandejaSoporteState extends State<BandejaSoporte>
           tabs: const [
             Tab(key: Key('bandeja_todas'), text: 'Todas'),
             Tab(key: Key('bandeja_mias'), text: 'Mis incidencias'),
+            Tab(key: Key('bandeja_historial'), text: 'Historial'),
           ],
         ),
         Expanded(
@@ -123,11 +125,19 @@ class _Seccion extends StatelessWidget {
           Expanded(
             child: VistaConsulta<List<Incidencia>>(
               provider: provider,
-              prefijo: provider.filtro.mias ? 'mis_incidencias' : 'incidencias',
+              prefijo: switch (provider.filtro.seccion) {
+                SeccionIncidencias.todas => 'incidencias',
+                SeccionIncidencias.mias => 'mis_incidencias',
+                SeccionIncidencias.historial => 'historial',
+              },
               tituloError: 'No se pudieron cargar las incidencias',
               contenido: (incidencias) => incidencias.isEmpty
                   ? _Vacio(provider: provider)
-                  : _Lista(incidencias: incidencias, alAbrir: alAbrir),
+                  : _Lista(
+                      incidencias: incidencias,
+                      alAbrir: alAbrir,
+                      historial: provider.filtro.historial,
+                    ),
             ),
           ),
         ],
@@ -149,6 +159,14 @@ class _Vacio extends StatelessWidget {
         icono: Icons.assignment_ind_outlined,
         titulo: 'No tienes incidencias asignadas',
         mensaje: 'Cuando tomes una, aparecerá aquí.',
+      );
+    }
+    if (provider.filtro.vacio && provider.filtro.historial) {
+      return const AvisoDesplazable(
+        key: Key('historial_vacio'),
+        icono: Icons.history,
+        titulo: 'Aún no has resuelto incidencias',
+        mensaje: 'Las que resuelvas aparecerán aquí como referencia.',
       );
     }
     if (provider.filtro.vacio) {
@@ -173,10 +191,15 @@ class _Vacio extends StatelessWidget {
 }
 
 class _Lista extends StatelessWidget {
-  const _Lista({required this.incidencias, required this.alAbrir});
+  const _Lista({
+    required this.incidencias,
+    required this.alAbrir,
+    required this.historial,
+  });
 
   final List<Incidencia> incidencias;
   final ValueChanged<Incidencia> alAbrir;
+  final bool historial;
 
   @override
   Widget build(BuildContext context) {
@@ -189,16 +212,24 @@ class _Lista extends StatelessWidget {
       itemBuilder: (context, index) => _IncidenciaCard(
         incidencia: incidencias[index],
         alAbrir: () => alAbrir(incidencias[index]),
+        historial: historial,
       ),
     );
   }
 }
 
 class _IncidenciaCard extends StatelessWidget {
-  const _IncidenciaCard({required this.incidencia, required this.alAbrir});
+  const _IncidenciaCard({
+    required this.incidencia,
+    required this.alAbrir,
+    required this.historial,
+  });
 
   final Incidencia incidencia;
   final VoidCallback alAbrir;
+
+  /// HU-ST-07: muestra cuándo se resolvió y la solución.
+  final bool historial;
 
   @override
   Widget build(BuildContext context) {
@@ -217,7 +248,17 @@ class _IncidenciaCard extends StatelessWidget {
             Text('Laboratorio: ${laboratorioDe(incidencia)}'),
             Text('Tipo: ${incidencia.tipo.etiqueta}'),
             Text('Fecha: ${fechaHoraReporte(incidencia.fechaReporte)}'),
-            if (incidencia.tecnicoId != null)
+            if (historial) ...[
+              if (incidencia.fechaResolucion case final fecha?)
+                Text('Resuelta: ${fechaHoraReporte(fecha)}'),
+              if (incidencia.solucion case final solucion?)
+                Text(
+                  'Solución: $solucion',
+                  key: ValueKey('historial_solucion_${incidencia.id}'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+            ] else if (incidencia.tecnicoId != null)
               Text('Atiende: ${tecnicoDe(incidencia)}'),
             ChipEstado(estado: incidencia.estado),
           ],

@@ -151,13 +151,14 @@ Base: `/api/v1`. Todas las rutas protegidas envían `Authorization: Bearer <jwt>
 | GET | `/incidencias/:id/foto` | alumno que reportó, SOPORTE, ADMIN | HU-AL-08 (imagen privada; jpg, png o webp de hasta 5 MB) |
 | GET | `/incidencias/:id` | alumno que reportó, SOPORTE, ADMIN | HU-AL-07, HU-ST-06 (detalle con `historial` de estados y `notas`) |
 | GET | `/incidencias/mis-reportes` | ALUMNO | HU-AL-07 |
-| GET | `/incidencias?estado=&laboratorio=&desde=&hasta=&asignadas=mias` | SOPORTE, ADMIN | HU-ST-02, HU-ST-04, HU-AD-09 (`desde` incluido, `hasta` no) |
+| GET | `/incidencias?estado=&laboratorio=&desde=&hasta=&asignadas=mias&abiertas=&fechaDe=&q=` | SOPORTE, ADMIN | HU-ST-02, HU-ST-04, HU-ST-07, HU-AD-09 (`desde` incluido, `hasta` no; `abiertas=true` excluye las resueltas; `fechaDe=resolucion` filtra y ordena por fecha de resolución; `q` busca por folio o código o nombre del equipo; cada incidencia trae `resueltaEn`) |
 | GET | `/incidencias/laboratorios` | SOPORTE, ADMIN | HU-ST-02 |
 | PATCH | `/incidencias/:id/tomar` | SOPORTE | HU-ST-04 (PENDIENTE → EN_ATENCION; repetirla el mismo técnico es correcto, 409 si la tomó otro) |
 | PATCH | `/incidencias/:id/estado` | SOPORTE | HU-ST-05 (PENDIENTE → EN_ATENCION; para resolver se usa `/solucion`) |
 | PATCH | `/incidencias/:id/solucion` | SOPORTE asignado | HU-ST-05, HU-ST-06 (→ RESUELTA con solución obligatoria; repetirla igual es correcto) |
 | POST | `/incidencias/:id/notas` | SOPORTE | HU-ST-06 (solo resueltas; texto de 1 a 1000 caracteres; `idempotencyKey` opcional evita duplicados; responde el detalle) |
-| GET | `/incidencias/historial` | SOPORTE | HU-ST-07 |
+| GET | `/incidencias/qr/:qrToken` | SOPORTE | HU-ST-09 (equipo escaneado y sus incidencias abiertas, pendientes primero; 404 si el QR no es válido o el equipo está dado de baja) |
+| GET | `/incidencias/historial` | SOPORTE, ADMIN | Anterior a HU-ST-07; la app usa `GET /incidencias?asignadas=mias&estado=RESUELTA&fechaDe=resolucion` |
 | GET | `/reportes/estadisticas` | ADMIN | HU-AD-10 |
 | GET | `/reportes/exportar?format=xlsx\|pdf` | ADMIN | HU-AD-11 |
 

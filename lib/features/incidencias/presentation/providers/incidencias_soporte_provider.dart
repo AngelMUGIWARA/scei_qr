@@ -11,16 +11,17 @@ class _Filtro {
   FiltroIncidencias valor;
 }
 
-/// HU-ST-02: listado de soporte con sus filtros. Actualizar los conserva.
+/// HU-ST-02, HU-ST-04 y HU-ST-07: una sección de la bandeja de soporte con
+/// sus filtros. Actualizar los conserva.
 class IncidenciasSoporteProvider extends ConsultaProvider<List<Incidencia>> {
   factory IncidenciasSoporteProvider({
     required ListarIncidenciasUseCase listarIncidencias,
     required ListarLaboratoriosUseCase listarLaboratorios,
-    bool mias = false,
+    SeccionIncidencias seccion = SeccionIncidencias.todas,
   }) => IncidenciasSoporteProvider._(
     listarIncidencias,
     listarLaboratorios,
-    _Filtro(FiltroIncidencias(mias: mias)),
+    _Filtro(FiltroIncidencias(seccion: seccion)),
   );
 
   IncidenciasSoporteProvider._(
@@ -54,7 +55,7 @@ class IncidenciasSoporteProvider extends ConsultaProvider<List<Incidencia>> {
   }
 
   Future<void> limpiarFiltros() =>
-      filtrar(FiltroIncidencias(mias: filtro.mias));
+      filtrar(FiltroIncidencias(seccion: filtro.seccion));
 
   Future<void> _cargarLaboratorios() async {
     try {

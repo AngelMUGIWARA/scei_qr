@@ -4,12 +4,14 @@ import 'package:provider/provider.dart';
 import '../../../../../dominio/permiso.dart';
 import '../../../../../dominio/sesion.dart';
 import '../../../../../presentacion/acceso/ruta_protegida.dart';
+import '../../../../escaneo/presentation/screens/escanear_qr_screen.dart';
 import '../../../../incidencias/presentation/widgets/listado_soporte.dart';
 import '../../providers/auth_provider.dart';
 import 'boton_cerrar_sesion.dart';
 
-/// Pantalla principal de **Soporte técnico**: las incidencias reportadas
-/// y las asignadas a este técnico (HU-ST-01, HU-ST-02, HU-ST-04).
+/// Pantalla principal de **Soporte técnico**: las incidencias reportadas,
+/// las asignadas a este técnico, su historial y el escaneo del QR de un
+/// equipo (HU-ST-01, HU-ST-02, HU-ST-04, HU-ST-07, HU-ST-09).
 class SoporteHome extends StatelessWidget {
   const SoporteHome({super.key});
 
@@ -30,7 +32,19 @@ class SoporteHome extends StatelessWidget {
             ),
           ],
         ),
-        actions: const [BotonCerrarSesion()],
+        actions: [
+          IconButton(
+            key: const Key('soporte_escanear_qr'),
+            tooltip: 'Escanear QR del equipo',
+            icon: const Icon(Icons.qr_code_scanner),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const EscanearQrScreen(modoSoporte: true),
+              ),
+            ),
+          ),
+          const BotonCerrarSesion(),
+        ],
       ),
       body: RutaProtegida(
         sesion: session,

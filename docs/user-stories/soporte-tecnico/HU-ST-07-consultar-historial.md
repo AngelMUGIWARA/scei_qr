@@ -19,13 +19,15 @@
 ---
 
 ### Criterios de Aceptación (Confirmation / Pruebas)
-- [ ] Se muestra la lista de incidencias resueltas por el técnico, con fecha, equipo y solución.
-- [ ] Se puede filtrar por fecha y laboratorio, y buscar por folio o equipo.
-- [ ] Al seleccionar una incidencia se muestra su detalle completo.
+- [x] Se muestra la lista de incidencias resueltas por el técnico, con fecha, equipo y solución.
+- [x] Se puede filtrar por fecha y laboratorio, y buscar por folio o equipo.
+- [x] Al seleccionar una incidencia se muestra su detalle completo.
 
 ---
 
 ### Tareas de Ingeniería (Engineering Tasks)
-- [ ] Endpoint de historial de incidencias resueltas por técnico.
-- [ ] Filtros por fecha y laboratorio, y búsqueda por folio o equipo.
-- [ ] Reutilizar el componente de detalle de incidencia para esta vista.
+- [x] Endpoint de historial de incidencias resueltas por técnico.
+- [x] Filtros por fecha y laboratorio, y búsqueda por folio o equipo.
+- [x] Reutilizar el componente de detalle de incidencia para esta vista.
+
+> **Implementación:** pestaña **Historial** en la bandeja de soporte. Usa `GET /incidencias?asignadas=mias&estado=RESUELTA&fechaDe=resolucion`: las fechas filtran por día de resolución y la lista va de la resolución más reciente a la más antigua. `q` busca por folio (`INC-2026-0005`, `0005` o `5`) o por código o nombre del equipo. **Mis incidencias** ahora muestra solo las abiertas; las resueltas pasan al historial.
