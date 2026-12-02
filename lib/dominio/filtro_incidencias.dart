@@ -8,6 +8,7 @@ class FiltroIncidencias {
     this.laboratorio,
     this.desde,
     this.hasta,
+    this.mias = false,
   });
 
   final EstadoIncidencia? estado;
@@ -17,6 +18,10 @@ class FiltroIncidencias {
   final DateTime? desde;
   final DateTime? hasta;
 
+  /// HU-ST-04: solo las asignadas a quien consulta. Es la sección, no un
+  /// filtro que se limpie.
+  final bool mias;
+
   bool get vacio =>
       estado == null && laboratorio == null && desde == null && hasta == null;
 
@@ -25,6 +30,7 @@ class FiltroIncidencias {
     laboratorio: laboratorio,
     desde: desde,
     hasta: hasta,
+    mias: mias,
   );
 
   FiltroIncidencias conLaboratorio(String? valor) => FiltroIncidencias(
@@ -32,6 +38,7 @@ class FiltroIncidencias {
     laboratorio: valor,
     desde: desde,
     hasta: hasta,
+    mias: mias,
   );
 
   FiltroIncidencias conFechas(DateTime? primero, DateTime? ultimo) =>
@@ -40,6 +47,7 @@ class FiltroIncidencias {
         laboratorio: laboratorio,
         desde: primero,
         hasta: ultimo,
+        mias: mias,
       );
 
   /// Inicio del primer día, en la hora local del dispositivo.

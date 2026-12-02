@@ -25,6 +25,9 @@ abstract class IncidenciasRemoteDataSource {
   /// HU-ST-02: `GET /incidencias/laboratorios`.
   Future<List<String>> listarLaboratorios();
 
+  /// HU-ST-04: `PATCH /incidencias/{id}/tomar`.
+  Future<IncidenciaModel> tomarIncidencia(int incidenciaId);
+
   /// HU-AL-07: `GET /incidencias/{id}`.
   Future<IncidenciaModel> obtenerDetalle(int incidenciaId);
 

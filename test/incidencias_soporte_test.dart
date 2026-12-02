@@ -488,7 +488,7 @@ void main() {
         tester,
         repo,
         Scaffold(
-          body: ListadoSoporte(
+          body: BandejaSoporte(
             selectorRango: (_, actual) async {
               recibidos.add(actual);
               return respuesta;
@@ -623,7 +623,7 @@ void main() {
       testWidgets('$rol no ve el listado de soporte', (tester) async {
         final repo = FakeIncidenciasRepository();
         await montar(tester, repo, const HomeScreen(), rol: rol);
-        expect(find.byType(ListadoSoporte), findsNothing);
+        expect(find.byType(BandejaSoporte), findsNothing);
         expect(repo.filtros, isEmpty);
       });
     }

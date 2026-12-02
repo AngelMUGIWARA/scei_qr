@@ -3,15 +3,19 @@ import 'package:provider/provider.dart';
 
 import '../../../../dominio/incidencia.dart';
 import '../../../../dominio/permiso.dart';
+import '../../../../dominio/regla_acceso.dart';
 import '../../../../presentacion/acceso/ruta_protegida.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/repositories/incidencias_repository.dart';
 import '../../domain/usecases/obtener_detalle_reporte_usecase.dart';
-import '../providers/consulta_provider.dart';
+import '../../domain/usecases/tomar_incidencia_usecase.dart';
+import '../providers/detalle_incidencia_provider.dart';
+import '../widgets/barra_tomar.dart';
 import '../widgets/detalle_incidencia.dart';
 import '../widgets/vista_consulta.dart';
 
-/// HU-ST-03: detalle de una incidencia con la computadora y su ubicación.
+/// HU-ST-03 y HU-ST-04: detalle de una incidencia con la computadora y su
+/// ubicación, y tomarla para atenderla.
 class DetalleIncidenciaScreen extends StatelessWidget {
   const DetalleIncidenciaScreen({super.key, required this.incidencia});
 
@@ -36,23 +40,37 @@ class DetalleIncidenciaScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (context) {
-        final useCase = ObtenerDetalleReporteUseCase(
-          context.read<IncidenciasRepository>(),
-        );
-        return ConsultaProvider<Incidencia>(() => useCase(incidencia.id))
-          ..cargar();
+        final repository = context.read<IncidenciasRepository>();
+        return DetalleIncidenciaProvider(
+          incidenciaId: incidencia.id,
+          obtenerDetalle: ObtenerDetalleReporteUseCase(repository),
+          tomar: TomarIncidenciaUseCase(repository),
+        )..cargar();
       },
       child: Builder(
-        builder: (context) => Scaffold(
-          appBar: AppBar(title: Text(incidencia.folio)),
-          body: VistaConsulta<Incidencia>(
-            provider: context.watch<ConsultaProvider<Incidencia>>(),
-            prefijo: 'detalle_incidencia',
-            tituloError: 'No se pudo cargar la incidencia',
-            contenido: (detalle) =>
-                DetalleIncidencia(detalle: detalle, paraSoporte: true),
-          ),
-        ),
+        builder: (context) {
+          final provider = context.watch<DetalleIncidenciaProvider>();
+          return Scaffold(
+            appBar: AppBar(title: Text(incidencia.folio)),
+            body: VistaConsulta<Incidencia>(
+              provider: provider,
+              prefijo: 'detalle_incidencia',
+              tituloError: 'No se pudo cargar la incidencia',
+              contenido: (detalle) =>
+                  DetalleIncidencia(detalle: detalle, paraSoporte: true),
+            ),
+            bottomNavigationBar: BarraTomar(
+              provider: provider,
+              permitido:
+                  ReglaAcceso.validarSesion(
+                    context.watch<AuthProvider>().session,
+                    Permiso.atenderIncidencia,
+                    DateTime.now(),
+                  ) ==
+                  null,
+            ),
+          );
+        },
       ),
     );
   }

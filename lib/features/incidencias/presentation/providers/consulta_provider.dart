@@ -34,6 +34,15 @@ class ConsultaProvider<T> extends ChangeNotifier {
   /// Error de la última consulta.
   String? get mensaje => _mensaje;
 
+  /// Muestra datos ya recibidos por otra vía.
+  @protected
+  void mostrar(T datos) {
+    _datos = datos;
+    _mensaje = null;
+    _status = ConsultaStatus.listo;
+    notificar();
+  }
+
   /// Consulta otra cosa: lo mostrado ya no corresponde y se retira.
   @protected
   Future<void> reiniciar() {

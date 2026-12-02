@@ -43,6 +43,7 @@ class DetalleIncidencia extends StatelessWidget {
         Text('Fecha: ${fechaHoraReporte(detalle.fechaReporte)}'),
         if (paraSoporte)
           Text('Reportó: ${detalle.alumnoNombre ?? 'No disponible'}'),
+        if (paraSoporte) Text('Atiende: ${tecnicoDe(detalle)}'),
         const SizedBox(height: 16),
         Text('Descripción', style: titulo),
         Text(detalle.descripcion),
@@ -71,11 +72,14 @@ class DetalleIncidencia extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.circle, size: 12),
               minLeadingWidth: 12,
-              title: Text(
-                cambio.anterior == null
-                    ? 'Reporte creado: ${cambio.nuevo.etiqueta}'
-                    : '${cambio.anterior!.etiqueta} → ${cambio.nuevo.etiqueta}',
-              ),
+              title: Text(switch (cambio.anterior) {
+                null => 'Reporte creado: ${cambio.nuevo.etiqueta}',
+                // HU-ST-04: se asignó una que estaba sin técnico.
+                final anterior when anterior == cambio.nuevo =>
+                  'Asignada: ${cambio.nuevo.etiqueta}',
+                final anterior =>
+                  '${anterior.etiqueta} → ${cambio.nuevo.etiqueta}',
+              }),
               subtitle: Text(
                 [
                   fechaHoraReporte(cambio.fecha),
@@ -95,3 +99,10 @@ String equipoDe(Incidencia reporte) =>
 /// Los equipos dados de alta antes de HU-AD-07 no tienen laboratorio.
 String laboratorioDe(Incidencia incidencia) =>
     incidencia.laboratorio ?? 'Sin laboratorio';
+
+/// Técnico asignado, o que nadie la atiende.
+String tecnicoDe(Incidencia incidencia) {
+  final id = incidencia.tecnicoId;
+  if (id == null) return 'Sin asignar';
+  return incidencia.tecnicoNombre ?? 'Técnico #$id';
+}

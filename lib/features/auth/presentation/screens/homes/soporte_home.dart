@@ -9,7 +9,7 @@ import '../../providers/auth_provider.dart';
 import 'boton_cerrar_sesion.dart';
 
 /// Pantalla principal de **Soporte técnico**: las incidencias reportadas
-/// (HU-ST-01, HU-ST-02).
+/// y las asignadas a este técnico (HU-ST-01, HU-ST-02, HU-ST-04).
 class SoporteHome extends StatelessWidget {
   const SoporteHome({super.key});
 
@@ -36,7 +36,7 @@ class SoporteHome extends StatelessWidget {
         sesion: session,
         permiso: Permiso.consultarIncidencias,
         // Otra cuenta nunca reutiliza las incidencias ni los filtros.
-        child: ListadoSoporte(key: ValueKey(session.usuarioId)),
+        child: BandejaSoporte(key: ValueKey(session.usuarioId)),
       ),
     );
   }

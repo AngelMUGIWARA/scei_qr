@@ -24,6 +24,7 @@ typedef TokenProvider = Future<String?> Function();
 /// - `GET /incidencias` y `GET /incidencias/laboratorios` — listado de soporte
 ///   y sus filtros (HU-ST-02).
 /// - `GET /incidencias/{id}` — detalle con `historial` (HU-AL-07).
+/// - `PATCH /incidencias/{id}/tomar` — asignación al técnico (HU-ST-04).
 /// - `GET /incidencias/{id}/foto` — imagen privada del reporte.
 /// - Respuesta `incident_public`:
 ///   `{ id, folio, tipo, equipoId, reportadaPorId, atendidaPorId, titulo, descripcion,
@@ -104,6 +105,7 @@ class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
       'laboratorio': ?filtro.laboratorio,
       'desde': ?filtro.inicio?.toUtc().toIso8601String(),
       'hasta': ?filtro.fin?.toUtc().toIso8601String(),
+      if (filtro.mias) 'asignadas': 'mias',
     };
     final uri = Uri.parse('$_base/incidencias');
     return _listar(
@@ -149,12 +151,26 @@ class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
   }
 
   @override
-  Future<IncidenciaModel> obtenerDetalle(int incidenciaId) async {
-    final response = await _enviar(
-      http.Request('GET', Uri.parse('$_base/incidencias/$incidenciaId')),
-    );
+  Future<IncidenciaModel> obtenerDetalle(int incidenciaId) =>
+      _una(http.Request('GET', Uri.parse('$_base/incidencias/$incidenciaId')));
+
+  @override
+  Future<IncidenciaModel> tomarIncidencia(int incidenciaId) => _una(
+    http.Request('PATCH', Uri.parse('$_base/incidencias/$incidenciaId/tomar')),
+    mensaje409: 'La incidencia ya no está disponible.',
+  );
+
+  Future<IncidenciaModel> _una(
+    http.Request request, {
+    String? mensaje409,
+  }) async {
+    final response = await _enviar(request);
     if (response.statusCode != 200) {
-      _throwHttpError(response, mensaje404: 'El reporte ya no existe.');
+      _throwHttpError(
+        response,
+        mensaje404: 'El reporte ya no existe.',
+        mensaje409: mensaje409,
+      );
     }
     try {
       return IncidenciaModel.fromJson(
@@ -207,6 +223,7 @@ class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
   Never _throwHttpError(
     http.Response response, {
     String mensaje404 = 'El equipo no existe o está dado de baja.',
+    String? mensaje409,
   }) {
     final body = _decodeBody(response.body);
 
@@ -221,6 +238,8 @@ class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
         throw const ForbiddenException();
       case 404:
         throw NotFoundException(_mensaje(body) ?? mensaje404);
+      case 409 when mensaje409 != null:
+        throw ConflictException(_mensaje(body) ?? mensaje409);
       case 413:
         throw ValidationException(
           _mensaje(body) ?? 'La imagen supera el máximo de 5 MB.',

@@ -158,6 +158,10 @@ class _FakeIncidenciasRepository implements IncidenciasRepository {
 
   @override
   Future<List<String>> listarLaboratorios() async => throw UnimplementedError();
+
+  @override
+  Future<Incidencia> tomarIncidencia(int incidenciaId) async =>
+      throw UnimplementedError();
 }
 
 class _FakeAlumnosRepository implements AlumnosRepository {

@@ -12,44 +12,125 @@ import 'detalle_incidencia.dart';
 import 'filtros_incidencias.dart';
 import 'vista_consulta.dart';
 
-/// HU-ST-02: incidencias reportadas, con filtros y actualización manual.
-class ListadoSoporte extends StatelessWidget {
-  const ListadoSoporte({super.key, this.selectorRango = elegirRango});
+/// HU-ST-02 y HU-ST-04: incidencias reportadas y las asignadas a este técnico,
+/// cada sección con sus filtros.
+class BandejaSoporte extends StatefulWidget {
+  const BandejaSoporte({super.key, this.selectorRango = elegirRango});
 
   final SelectorRango selectorRango;
 
   @override
-  Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (context) {
-        final repository = context.read<IncidenciasRepository>();
-        return IncidenciasSoporteProvider(
+  State<BandejaSoporte> createState() => _BandejaSoporteState();
+}
+
+class _BandejaSoporteState extends State<BandejaSoporte>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs;
+  late final List<IncidenciasSoporteProvider> _secciones;
+
+  /// Secciones que ya se abrieron: las demás no se consultan todavía.
+  final Set<int> _abiertas = {0};
+  int _actual = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final repository = context.read<IncidenciasRepository>();
+    _secciones = [
+      for (final mias in [false, true])
+        IncidenciasSoporteProvider(
           listarIncidencias: ListarIncidenciasUseCase(repository),
           listarLaboratorios: ListarLaboratoriosUseCase(repository),
-        )..cargar();
-      },
-      child: Builder(
-        builder: (context) {
-          final provider = context.watch<IncidenciasSoporteProvider>();
-          return Column(
+          mias: mias,
+        ),
+    ];
+    _tabs = TabController(length: _secciones.length, vsync: this)
+      ..addListener(_alCambiar);
+    _secciones.first.cargar();
+  }
+
+  /// Al entrar a una sección se actualiza: pudo cambiar desde la otra.
+  void _alCambiar() {
+    if (_tabs.index == _actual) return;
+    _actual = _tabs.index;
+    _abiertas.add(_actual);
+    _secciones[_actual].cargar();
+  }
+
+  Future<void> _abrir(Incidencia incidencia) async {
+    await Navigator.of(context).push(DetalleIncidenciaScreen.ruta(incidencia));
+    // El estado o el técnico pudieron cambiar mientras se veía el detalle.
+    if (!mounted) return;
+    await Future.wait([for (final i in _abiertas) _secciones[i].cargar()]);
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    for (final seccion in _secciones) {
+      seccion.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        TabBar(
+          controller: _tabs,
+          tabs: const [
+            Tab(key: Key('bandeja_todas'), text: 'Todas'),
+            Tab(key: Key('bandeja_mias'), text: 'Mis incidencias'),
+          ],
+        ),
+        Expanded(
+          child: TabBarView(
+            controller: _tabs,
             children: [
-              FiltrosIncidencias(
-                provider: provider,
-                selectorRango: selectorRango,
-              ),
-              Expanded(
-                child: VistaConsulta<List<Incidencia>>(
-                  provider: provider,
-                  prefijo: 'incidencias',
-                  tituloError: 'No se pudieron cargar las incidencias',
-                  contenido: (incidencias) => incidencias.isEmpty
-                      ? _Vacio(provider: provider)
-                      : _Lista(provider: provider, incidencias: incidencias),
+              for (final seccion in _secciones)
+                _Seccion(
+                  provider: seccion,
+                  selectorRango: widget.selectorRango,
+                  alAbrir: _abrir,
                 ),
-              ),
             ],
-          );
-        },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Seccion extends StatelessWidget {
+  const _Seccion({
+    required this.provider,
+    required this.selectorRango,
+    required this.alAbrir,
+  });
+
+  final IncidenciasSoporteProvider provider;
+  final SelectorRango selectorRango;
+  final ValueChanged<Incidencia> alAbrir;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: provider,
+      builder: (context, _) => Column(
+        children: [
+          FiltrosIncidencias(provider: provider, selectorRango: selectorRango),
+          Expanded(
+            child: VistaConsulta<List<Incidencia>>(
+              provider: provider,
+              prefijo: provider.filtro.mias ? 'mis_incidencias' : 'incidencias',
+              tituloError: 'No se pudieron cargar las incidencias',
+              contenido: (incidencias) => incidencias.isEmpty
+                  ? _Vacio(provider: provider)
+                  : _Lista(incidencias: incidencias, alAbrir: alAbrir),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -62,6 +143,14 @@ class _Vacio extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (provider.filtro.vacio && provider.filtro.mias) {
+      return const AvisoDesplazable(
+        key: Key('mis_incidencias_vacio'),
+        icono: Icons.assignment_ind_outlined,
+        titulo: 'No tienes incidencias asignadas',
+        mensaje: 'Cuando tomes una, aparecerá aquí.',
+      );
+    }
     if (provider.filtro.vacio) {
       return const AvisoDesplazable(
         key: Key('incidencias_vacio'),
@@ -84,10 +173,10 @@ class _Vacio extends StatelessWidget {
 }
 
 class _Lista extends StatelessWidget {
-  const _Lista({required this.provider, required this.incidencias});
+  const _Lista({required this.incidencias, required this.alAbrir});
 
-  final IncidenciasSoporteProvider provider;
   final List<Incidencia> incidencias;
+  final ValueChanged<Incidencia> alAbrir;
 
   @override
   Widget build(BuildContext context) {
@@ -99,15 +188,9 @@ class _Lista extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) => _IncidenciaCard(
         incidencia: incidencias[index],
-        alAbrir: () => _abrir(context, incidencias[index]),
+        alAbrir: () => alAbrir(incidencias[index]),
       ),
     );
-  }
-
-  Future<void> _abrir(BuildContext context, Incidencia incidencia) async {
-    await Navigator.of(context).push(DetalleIncidenciaScreen.ruta(incidencia));
-    // El estado pudo cambiar mientras se veía el detalle.
-    if (context.mounted) await provider.cargar();
   }
 }
 
@@ -134,6 +217,8 @@ class _IncidenciaCard extends StatelessWidget {
             Text('Laboratorio: ${laboratorioDe(incidencia)}'),
             Text('Tipo: ${incidencia.tipo.etiqueta}'),
             Text('Fecha: ${fechaHoraReporte(incidencia.fechaReporte)}'),
+            if (incidencia.tecnicoId != null)
+              Text('Atiende: ${tecnicoDe(incidencia)}'),
             ChipEstado(estado: incidencia.estado),
           ],
         ),
