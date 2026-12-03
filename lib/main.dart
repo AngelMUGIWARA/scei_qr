@@ -29,8 +29,10 @@ import 'features/incidencias/domain/repositories/incidencias_repository.dart';
 import 'features/usos/data/datasources/http_usos_data_source.dart';
 import 'features/usos/data/datasources/local/cola_usos_local_data_source.dart';
 import 'features/usos/data/repositories/cola_usos_pendientes_repository_impl.dart';
+import 'features/usos/data/repositories/historial_uso_repository_impl.dart';
 import 'features/usos/data/repositories/usos_repository_impl.dart';
 import 'features/usos/domain/repositories/cola_usos_pendientes_repository.dart';
+import 'features/usos/domain/repositories/historial_uso_repository.dart';
 import 'features/usos/domain/repositories/usos_repository.dart';
 import 'features/usos/domain/usecases/sincronizar_usos_pendientes_usecase.dart';
 import 'features/usos/presentation/providers/sincronizacion_usos_provider.dart';
@@ -86,14 +88,14 @@ void main() {
     ),
   );
 
-  // HU-AL-03: registro del uso de un equipo.
-  final usosRepository = UsosRepositoryImpl(
-    HttpUsosDataSource(
-      baseUrl: AppConfig.apiBaseUrl,
-      tokenProvider: storage.readAccessToken,
-      client: http.Client(),
-    ),
+  // HU-AL-03: registro del uso de un equipo; HU-AD-08: su historial.
+  final usosDataSource = HttpUsosDataSource(
+    baseUrl: AppConfig.apiBaseUrl,
+    tokenProvider: storage.readAccessToken,
+    client: http.Client(),
   );
+  final usosRepository = UsosRepositoryImpl(usosDataSource);
+  final historialUsoRepository = HistorialUsoRepositoryImpl(usosDataSource);
 
   // HU-AL-06: reporte de incidencias del alumno.
   final incidenciasRepository = IncidenciasRepositoryImpl(
@@ -116,6 +118,7 @@ void main() {
       equiposRepository: equiposRepository,
       alumnosRepository: alumnosRepository,
       usosRepository: usosRepository,
+      historialUsoRepository: historialUsoRepository,
       incidenciasRepository: incidenciasRepository,
       colaUsosPendientes: colaUsosPendientes,
     ),
@@ -130,6 +133,7 @@ class SceiQrApp extends StatelessWidget {
     required this.equiposRepository,
     required this.alumnosRepository,
     required this.usosRepository,
+    required this.historialUsoRepository,
     required this.incidenciasRepository,
     required this.colaUsosPendientes,
     this.ambiente,
@@ -140,6 +144,7 @@ class SceiQrApp extends StatelessWidget {
   final EquiposRepository equiposRepository;
   final AlumnosRepository alumnosRepository;
   final UsosRepository usosRepository;
+  final HistorialUsoRepository historialUsoRepository;
   final IncidenciasRepository incidenciasRepository;
   final ColaUsosPendientesRepository colaUsosPendientes;
 
@@ -157,10 +162,9 @@ class SceiQrApp extends StatelessWidget {
         Provider<EquiposRepository>.value(value: equiposRepository),
         Provider<AlumnosRepository>.value(value: alumnosRepository),
         Provider<UsosRepository>.value(value: usosRepository),
+        Provider<HistorialUsoRepository>.value(value: historialUsoRepository),
         Provider<IncidenciasRepository>.value(value: incidenciasRepository),
-        Provider<ColaUsosPendientesRepository>.value(
-          value: colaUsosPendientes,
-        ),
+        Provider<ColaUsosPendientesRepository>.value(value: colaUsosPendientes),
         ChangeNotifierProvider<AuthProvider>(
           create: (_) => AuthProvider(
             loginUseCase: LoginUseCase(authRepository),

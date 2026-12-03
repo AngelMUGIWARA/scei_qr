@@ -17,6 +17,21 @@ enum EstadoUso {
   String get valorApi => name.toUpperCase();
 }
 
+/// HU-AD-08: el alumno de un uso, tal como lo ve el administrador.
+class AlumnoDeUso {
+  const AlumnoDeUso({
+    required this.id,
+    required this.nombre,
+    required this.usuario,
+    this.matricula,
+  });
+
+  final int id;
+  final String nombre;
+  final String usuario;
+  final String? matricula;
+}
+
 class Uso {
   const Uso({
     required this.id,
@@ -26,6 +41,7 @@ class Uso {
     required this.estado,
     this.fin,
     this.equipo,
+    this.alumno,
   });
 
   final int id;
@@ -35,6 +51,9 @@ class Uso {
   final DateTime? fin;
   final EstadoUso estado;
   final Equipo? equipo;
+
+  /// Solo en el historial del administrador.
+  final AlumnoDeUso? alumno;
 
   bool get estaActivo => estado == EstadoUso.activo;
 

@@ -146,7 +146,7 @@ Base: `/api/v1`. Todas las rutas protegidas envían `Authorization: Bearer <jwt>
 | POST | `/usos` | ALUMNO | HU-AL-03 (body: `qrToken`) |
 | PATCH | `/usos/:id/finalizar` | ALUMNO | HU-AL-04 |
 | GET | `/usos/mis-registros?limit=&antesDeId=` | ALUMNO | HU-AL-04, HU-AL-05 (paginación opcional: `limit` 1-100, `antesDeId` = último registro recibido; sin parámetros devuelve todo) |
-| GET | `/usos/historial?equipoId=` | ADMIN | HU-AD-08 |
+| GET | `/usos/historial?desde=&hasta=&laboratorio=&equipoId=&alumnoId=&alumno=&orden=&dir=&pagina=&tamano=` | ADMIN | HU-AD-08 (todos los filtros son opcionales; `desde` incluido y `hasta` no, sobre el inicio; `alumno` busca por nombre, usuario o matrícula sin distinguir acentos; `orden`: `inicio`, `fin`, `duracion`, `equipo`, `laboratorio` o `alumno`, con `dir` `asc` o `desc`, y los usos en curso al final; `tamano` de 1 a 100, 20 por defecto; responde `{items, total, pagina, tamano}`) |
 | POST | `/incidencias` | ALUMNO | HU-AL-06 (multipart: `equipoId`, `tipo`, `descripcion`, `idempotencyKey` y `foto` opcionales; responde con `folio`) |
 | GET | `/incidencias/:id/foto` | alumno que reportó, SOPORTE, ADMIN | HU-AL-08 (imagen privada; jpg, png o webp de hasta 5 MB) |
 | GET | `/incidencias/:id` | alumno que reportó, SOPORTE, ADMIN | HU-AL-07, HU-ST-06 (detalle con `historial` de estados y `notas`) |
