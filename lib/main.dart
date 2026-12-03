@@ -6,6 +6,9 @@ import 'core/config/ambiente.dart';
 import 'core/compartir/compartir_archivo.dart';
 import 'core/config/app_config.dart';
 import 'core/logger_seguro.dart';
+import 'core/navegacion_raiz.dart';
+import 'core/push/firebase_push_service.dart';
+import 'core/push/push_service.dart';
 import 'core/storage/secure_storage_service.dart';
 import 'features/alumnos/data/datasources/http_alumnos_data_source.dart';
 import 'features/alumnos/data/repositories/alumnos_repository_impl.dart';
@@ -30,6 +33,10 @@ import 'features/exportacion/domain/repositories/exportacion_repository.dart';
 import 'features/estadisticas/data/repositories/estadisticas_repository_impl.dart';
 import 'features/estadisticas/domain/repositories/estadisticas_repository.dart';
 import 'features/incidencias/data/datasources/http_incidencias_data_source.dart';
+import 'features/notificaciones/data/http_notificaciones_repository.dart';
+import 'features/notificaciones/data/permiso_notificaciones_local.dart';
+import 'features/notificaciones/domain/notificaciones_repository.dart';
+import 'features/notificaciones/presentation/coordinador_push.dart';
 import 'features/incidencias/data/repositories/incidencias_repository_impl.dart';
 import 'features/incidencias/data/repositories/supervision_repository_impl.dart';
 import 'features/incidencias/domain/repositories/incidencias_repository.dart';
@@ -48,8 +55,11 @@ import 'features/usuarios/data/datasources/http_usuarios_data_source.dart';
 import 'features/usuarios/data/repositories/usuarios_repository_impl.dart';
 import 'features/usuarios/domain/repositories/usuarios_repository.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // HU-AL-09 y HU-ST-08: sin google-services.json la app funciona sin push.
+  final pushService = await FirebasePushService.iniciar();
 
   // Issue #35: resuelve el ambiente y la URL base (falla aquí si son
   // inválidos) y deja una sola línea de arranque.
@@ -132,6 +142,13 @@ void main() {
     ),
   );
 
+  // HU-AL-09 y HU-ST-08: el teléfono que recibe las notificaciones.
+  final notificacionesRepository = HttpNotificacionesRepository(
+    baseUrl: AppConfig.apiBaseUrl,
+    tokenProvider: storage.readAccessToken,
+    client: http.Client(),
+  );
+
   // HU-AL-03: cola local para registros sin conexión.
   final colaUsosPendientes = ColaUsosPendientesRepositoryImpl(
     SharedPreferencesColaUsosLocalDataSource(),
@@ -150,6 +167,8 @@ void main() {
       estadisticasRepository: estadisticasRepository,
       exportacionRepository: exportacionRepository,
       colaUsosPendientes: colaUsosPendientes,
+      pushService: pushService,
+      notificacionesRepository: notificacionesRepository,
     ),
   );
 }
@@ -170,6 +189,9 @@ class SceiQrApp extends StatelessWidget {
     this.compartirArchivo = const SharePlusCompartirArchivo(),
     required this.colaUsosPendientes,
     this.ambiente,
+    this.pushService = const PushDesactivado(),
+    this.notificacionesRepository,
+    this.permisoNotificaciones = const PermisoNotificacionesLocal(),
   });
 
   final AuthRepository authRepository;
@@ -187,6 +209,11 @@ class SceiQrApp extends StatelessWidget {
 
   /// Ambiente para el banner; por defecto [Ambiente.actual].
   final Ambiente? ambiente;
+
+  /// HU-AL-09 y HU-ST-08. Sin [notificacionesRepository] no hay push.
+  final PushService pushService;
+  final NotificacionesRepository? notificacionesRepository;
+  final PermisoNotificaciones permisoNotificaciones;
 
   @override
   Widget build(BuildContext context) {
@@ -234,9 +261,24 @@ class SceiQrApp extends StatelessWidget {
             return sincronizacion!;
           },
         ),
+        if (notificacionesRepository case final notificaciones?)
+          Provider<CoordinadorPush>(
+            lazy: false,
+            create: (context) => CoordinadorPush(
+              push: pushService,
+              notificaciones: notificaciones,
+              permiso: permisoNotificaciones,
+              auth: context.read<AuthProvider>(),
+              navegador: navegadorRaiz,
+              mensajes: mensajesRaiz,
+            )..iniciar(),
+            dispose: (_, coordinador) => coordinador.dispose(),
+          ),
       ],
       child: MaterialApp(
         title: 'SCEI QR',
+        navigatorKey: navegadorRaiz,
+        scaffoldMessengerKey: mensajesRaiz,
         debugShowCheckedModeBanner: false,
         // Issue #35: banner "DEV" solo en ambientes con mostrarBanner.
         builder: ambienteApp.mostrarBanner

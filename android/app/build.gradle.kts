@@ -7,6 +7,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// HU-AL-09 y HU-ST-08: Firebase solo si está su configuración; sin ella la app
+// compila y funciona sin notificaciones push.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 // Firma de release: los datos del keystore se leen de android/key.properties
 // (no versionado). Ver android/key.properties.example.
 val keystorePropertiesFile = rootProject.file("key.properties")
