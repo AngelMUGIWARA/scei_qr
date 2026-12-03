@@ -25,7 +25,9 @@ import 'features/equipos/data/repositories/equipos_repository_impl.dart';
 import 'features/equipos/domain/repositories/equipos_repository.dart';
 import 'features/incidencias/data/datasources/http_incidencias_data_source.dart';
 import 'features/incidencias/data/repositories/incidencias_repository_impl.dart';
+import 'features/incidencias/data/repositories/supervision_repository_impl.dart';
 import 'features/incidencias/domain/repositories/incidencias_repository.dart';
+import 'features/incidencias/domain/repositories/supervision_repository.dart';
 import 'features/usos/data/datasources/http_usos_data_source.dart';
 import 'features/usos/data/datasources/local/cola_usos_local_data_source.dart';
 import 'features/usos/data/repositories/cola_usos_pendientes_repository_impl.dart';
@@ -97,13 +99,17 @@ void main() {
   final usosRepository = UsosRepositoryImpl(usosDataSource);
   final historialUsoRepository = HistorialUsoRepositoryImpl(usosDataSource);
 
-  // HU-AL-06: reporte de incidencias del alumno.
+  // HU-AL-06: reporte de incidencias del alumno; HU-AD-09: supervisión.
+  final incidenciasDataSource = HttpIncidenciasDataSource(
+    baseUrl: AppConfig.apiBaseUrl,
+    tokenProvider: storage.readAccessToken,
+    client: http.Client(),
+  );
   final incidenciasRepository = IncidenciasRepositoryImpl(
-    HttpIncidenciasDataSource(
-      baseUrl: AppConfig.apiBaseUrl,
-      tokenProvider: storage.readAccessToken,
-      client: http.Client(),
-    ),
+    incidenciasDataSource,
+  );
+  final supervisionRepository = SupervisionRepositoryImpl(
+    incidenciasDataSource,
   );
 
   // HU-AL-03: cola local para registros sin conexión.
@@ -120,6 +126,7 @@ void main() {
       usosRepository: usosRepository,
       historialUsoRepository: historialUsoRepository,
       incidenciasRepository: incidenciasRepository,
+      supervisionRepository: supervisionRepository,
       colaUsosPendientes: colaUsosPendientes,
     ),
   );
@@ -135,6 +142,7 @@ class SceiQrApp extends StatelessWidget {
     required this.usosRepository,
     required this.historialUsoRepository,
     required this.incidenciasRepository,
+    required this.supervisionRepository,
     required this.colaUsosPendientes,
     this.ambiente,
   });
@@ -146,6 +154,7 @@ class SceiQrApp extends StatelessWidget {
   final UsosRepository usosRepository;
   final HistorialUsoRepository historialUsoRepository;
   final IncidenciasRepository incidenciasRepository;
+  final SupervisionRepository supervisionRepository;
   final ColaUsosPendientesRepository colaUsosPendientes;
 
   /// Ambiente para el banner; por defecto [Ambiente.actual].
@@ -164,6 +173,7 @@ class SceiQrApp extends StatelessWidget {
         Provider<UsosRepository>.value(value: usosRepository),
         Provider<HistorialUsoRepository>.value(value: historialUsoRepository),
         Provider<IncidenciasRepository>.value(value: incidenciasRepository),
+        Provider<SupervisionRepository>.value(value: supervisionRepository),
         Provider<ColaUsosPendientesRepository>.value(value: colaUsosPendientes),
         ChangeNotifierProvider<AuthProvider>(
           create: (_) => AuthProvider(

@@ -7,11 +7,13 @@ import 'package:http/http.dart' as http;
 import '../../../../core/config/app_config.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../dominio/filtro_incidencias.dart';
+import '../../../../dominio/filtro_supervision.dart';
 import '../../../../dominio/foto_adjunta.dart';
 import '../../../../dominio/incidencia.dart';
 import '../../../equipos/data/models/equipo_model.dart';
 import '../models/incidencia_model.dart';
 import 'incidencias_remote_data_source.dart';
+import 'supervision_remote_data_source.dart';
 
 typedef TokenProvider = Future<String?> Function();
 
@@ -35,7 +37,8 @@ typedef TokenProvider = Future<String?> Function();
 ///
 /// El folio lo genera el servidor. Repetir la misma `idempotencyKey` devuelve
 /// el reporte ya creado en lugar de duplicarlo.
-class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
+class HttpIncidenciasDataSource
+    implements IncidenciasRemoteDataSource, SupervisionRemoteDataSource {
   HttpIncidenciasDataSource({
     required this.baseUrl,
     required this.tokenProvider,
@@ -121,6 +124,51 @@ class HttpIncidenciasDataSource implements IncidenciasRemoteDataSource {
       parametros.isEmpty ? uri : uri.replace(queryParameters: parametros),
       mensaje404: 'No se encontraron las incidencias.',
     );
+  }
+
+  /// HU-AD-09: `desde` y `hasta` son los límites de los días locales.
+  @override
+  Future<(List<IncidenciaModel>, int)> supervision(
+    FiltroSupervision filtro,
+  ) async {
+    final orden = filtro.orden;
+    final uri = Uri.parse('$_base/incidencias/supervision').replace(
+      queryParameters: {
+        'estado': ?filtro.estado?.valorApi,
+        'laboratorio': ?filtro.laboratorio,
+        'tecnicoId': ?filtro.tecnicoId?.toString(),
+        if (filtro.sinAsignar) 'sinAsignar': 'true',
+        if (filtro.atrasadas) 'atrasadas': 'true',
+        'desde': ?filtro.inicio?.toUtc().toIso8601String(),
+        'hasta': ?filtro.fin?.toUtc().toIso8601String(),
+        if (orden != null) ...{
+          'orden': orden.valorApi,
+          'dir': filtro.descendente ? 'desc' : 'asc',
+        },
+        'pagina': '${filtro.pagina}',
+        'tamano': '${FiltroSupervision.tamano}',
+      },
+    );
+    final response = await _enviar(http.Request('GET', uri));
+    if (response.statusCode != 200) {
+      _throwHttpError(
+        response,
+        mensaje404: 'No se encontraron las incidencias.',
+        mensaje403DelServidor: true,
+      );
+    }
+    try {
+      final json = jsonDecode(response.body) as Map<String, dynamic>;
+      return (
+        [
+          for (final item in json['items'] as List)
+            IncidenciaModel.fromJson(item as Map<String, dynamic>),
+        ],
+        (json['total'] as num).toInt(),
+      );
+    } catch (_) {
+      throw const ServerException();
+    }
   }
 
   @override

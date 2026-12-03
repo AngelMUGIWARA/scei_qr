@@ -24,6 +24,9 @@ import 'package:scei_qr/features/equipos/domain/repositories/equipos_repository.
 import 'package:scei_qr/features/incidencias/domain/repositories/incidencias_repository.dart';
 import 'package:scei_qr/features/usos/domain/pagina_usos.dart';
 import 'package:scei_qr/dominio/filtro_historial_uso.dart';
+import 'package:scei_qr/dominio/filtro_supervision.dart';
+import 'package:scei_qr/features/incidencias/domain/pagina_supervision.dart';
+import 'package:scei_qr/features/incidencias/domain/repositories/supervision_repository.dart';
 import 'package:scei_qr/features/usos/domain/pagina_historial_uso.dart';
 import 'package:scei_qr/features/usos/domain/repositories/historial_uso_repository.dart';
 import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
@@ -221,6 +224,7 @@ void main() {
         alumnosRepository: _FakeAlumnosRepository(),
         usosRepository: _FakeUsosRepository(),
         historialUsoRepository: _FakeHistorialUso(),
+        supervisionRepository: _FakeSupervision(),
         incidenciasRepository: _FakeIncidenciasRepository(),
         colaUsosPendientes: FakeColaUsosPendientes(),
       ),
@@ -260,6 +264,7 @@ void main() {
         alumnosRepository: _FakeAlumnosRepository(),
         usosRepository: _FakeUsosRepository(),
         historialUsoRepository: _FakeHistorialUso(),
+        supervisionRepository: _FakeSupervision(),
         incidenciasRepository: _FakeIncidenciasRepository(),
         colaUsosPendientes: FakeColaUsosPendientes([
           pendiente('PC-PROPIA', 1),
@@ -282,6 +287,7 @@ void main() {
     alumnosRepository: _FakeAlumnosRepository(),
     usosRepository: _FakeUsosRepository(),
     historialUsoRepository: _FakeHistorialUso(),
+    supervisionRepository: _FakeSupervision(),
     incidenciasRepository: _FakeIncidenciasRepository(),
     colaUsosPendientes: FakeColaUsosPendientes(),
     ambiente: ambiente,
@@ -306,5 +312,11 @@ void main() {
 class _FakeHistorialUso implements HistorialUsoRepository {
   @override
   Future<PaginaHistorialUso> consultarHistorial(FiltroHistorialUso filtro) =>
+      throw UnimplementedError();
+}
+
+class _FakeSupervision implements SupervisionRepository {
+  @override
+  Future<PaginaSupervision> consultar(FiltroSupervision filtro) =>
       throw UnimplementedError();
 }

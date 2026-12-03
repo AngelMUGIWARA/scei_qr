@@ -8,6 +8,7 @@ import '../../../../alumnos/presentation/screens/gestion_alumnos_screen.dart';
 import '../../../../equipos/presentation/screens/gestionar_codigos_qr_screen.dart';
 import '../../../../equipos/presentation/screens/listar_equipos_screen.dart';
 import '../../../../equipos/presentation/screens/registrar_equipo_screen.dart';
+import '../../../../incidencias/presentation/screens/supervision_incidencias_screen.dart';
 import '../../../../usuarios/presentation/screens/administrar_tecnicos_screen.dart';
 import '../../../../usuarios/presentation/screens/registrar_tecnico_screen.dart';
 import '../../../../usos/presentation/screens/historial_uso_screen.dart';
@@ -88,9 +89,10 @@ class AdminHome extends StatelessWidget {
       ),
       OpcionMenu(
         titulo: 'Supervisar incidencias',
-        permiso: Permiso.consultarIncidencias,
+        permiso: Permiso.supervisarIncidencias,
         icono: Icons.report_problem,
-        alSeleccionar: () => _proximamente(context, 'Supervisar incidencias'),
+        alSeleccionar: () =>
+            Navigator.of(context).push(SupervisionIncidenciasScreen.ruta()),
       ),
       OpcionMenu(
         titulo: 'Consultar estadísticas',

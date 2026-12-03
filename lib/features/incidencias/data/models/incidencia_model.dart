@@ -44,6 +44,7 @@ class IncidenciaModel {
     this.notas = const [],
     this.laboratorio,
     this.alumnoNombre,
+    this.alumnoMatricula,
     this.tecnicoId,
     this.tecnicoNombre,
     this.resueltaEn,
@@ -65,6 +66,7 @@ class IncidenciaModel {
   final List<NotaIncidencia> notas;
   final String? laboratorio;
   final String? alumnoNombre;
+  final String? alumnoMatricula;
   final int? tecnicoId;
   final String? tecnicoNombre;
   final DateTime? resueltaEn;
@@ -137,6 +139,9 @@ class IncidenciaModel {
       alumnoNombre: rawAlumno is Map<String, dynamic>
           ? _texto(rawAlumno['fullName'])
           : null,
+      alumnoMatricula: rawAlumno is Map<String, dynamic>
+          ? _texto(rawAlumno['matricula'])
+          : null,
       tecnicoId: rawTecnicoId is num ? rawTecnicoId.toInt() : null,
       tecnicoNombre: rawTecnico is Map<String, dynamic>
           ? _texto(rawTecnico['fullName'])
@@ -162,6 +167,7 @@ class IncidenciaModel {
     notas: notas,
     laboratorio: laboratorio,
     alumnoNombre: alumnoNombre,
+    alumnoMatricula: alumnoMatricula,
     tecnicoId: tecnicoId,
     tecnicoNombre: tecnicoNombre,
     resueltaEn: resueltaEn,

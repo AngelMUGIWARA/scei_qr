@@ -114,6 +114,7 @@ class Incidencia {
     this.notas = const [],
     this.laboratorio,
     this.alumnoNombre,
+    this.alumnoMatricula,
     this.tecnicoId,
     this.tecnicoNombre,
     this.resueltaEn,
@@ -158,6 +159,9 @@ class Incidencia {
 
   /// HU-ST-03: nombre de quien reportó.
   final String? alumnoNombre;
+
+  /// HU-AD-09: solo en la supervisión del administrador.
+  final String? alumnoMatricula;
 
   /// HU-ST-04: técnico asignado, si lo hay.
   final int? tecnicoId;
