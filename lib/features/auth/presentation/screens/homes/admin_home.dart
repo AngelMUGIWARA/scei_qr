@@ -9,6 +9,7 @@ import '../../../../equipos/presentation/screens/gestionar_codigos_qr_screen.dar
 import '../../../../equipos/presentation/screens/listar_equipos_screen.dart';
 import '../../../../equipos/presentation/screens/registrar_equipo_screen.dart';
 import '../../../../estadisticas/presentation/screens/estadisticas_screen.dart';
+import '../../../../exportacion/presentation/screens/exportar_reportes_screen.dart';
 import '../../../../incidencias/presentation/screens/supervision_incidencias_screen.dart';
 import '../../../../usuarios/presentation/screens/administrar_tecnicos_screen.dart';
 import '../../../../usuarios/presentation/screens/registrar_tecnico_screen.dart';
@@ -106,7 +107,8 @@ class AdminHome extends StatelessWidget {
         titulo: 'Exportar reportes',
         permiso: Permiso.exportarReportes,
         icono: Icons.download,
-        alSeleccionar: () => _proximamente(context, 'Exportar reportes'),
+        alSeleccionar: () =>
+            Navigator.of(context).push(ExportarReportesScreen.ruta()),
       ),
     ];
 
@@ -151,10 +153,5 @@ class AdminHome extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  void _proximamente(BuildContext context, String titulo) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('$titulo: próximamente')));
   }
 }

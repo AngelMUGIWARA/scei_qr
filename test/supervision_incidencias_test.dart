@@ -6,7 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
+import 'package:scei_qr/core/compartir/compartir_archivo.dart';
 import 'package:scei_qr/core/errors/app_exception.dart';
+import 'package:scei_qr/dominio/exportacion.dart';
+import 'package:scei_qr/features/exportacion/domain/repositories/exportacion_repository.dart';
 import 'package:scei_qr/dominio/antiguedad_incidencia.dart';
 import 'package:scei_qr/dominio/filtro_supervision.dart';
 import 'package:scei_qr/dominio/incidencia.dart';
@@ -28,11 +31,13 @@ import 'package:scei_qr/features/incidencias/domain/usecases/listar_laboratorios
 import 'package:scei_qr/features/incidencias/domain/usecases/supervisar_incidencias_usecase.dart';
 import 'package:scei_qr/features/incidencias/presentation/providers/supervision_provider.dart';
 import 'package:scei_qr/features/incidencias/presentation/screens/supervision_incidencias_screen.dart';
-import 'package:scei_qr/features/incidencias/presentation/widgets/filtros_incidencias.dart' show SelectorRango;
+import 'package:scei_qr/features/incidencias/presentation/widgets/filtros_incidencias.dart'
+    show SelectorRango;
 import 'package:scei_qr/features/usuarios/domain/repositories/usuarios_repository.dart';
 import 'package:scei_qr/features/usuarios/domain/usecases/listar_tecnicos_usecase.dart';
 
 import 'fakes_auth.dart';
+import 'fakes_exportacion.dart';
 import 'fakes_incidencias.dart';
 
 /// Hora fija de las pruebas, en hora local.
@@ -610,6 +615,8 @@ void main() {
     Widget home, {
     Rol rol = Rol.administrador,
     FakeIncidenciasRepository? incidencias,
+    FakeExportacion? exportacion,
+    FakeCompartir? compartir,
   }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1;
@@ -641,6 +648,10 @@ void main() {
                   ..laboratorios = ['Lab A', 'Lab B']),
           ),
           Provider<UsuariosRepository>.value(value: _Usuarios()),
+          Provider<ExportacionRepository>.value(
+            value: exportacion ?? FakeExportacion(),
+          ),
+          Provider<CompartirArchivo>.value(value: compartir ?? FakeCompartir()),
           ChangeNotifierProvider.value(value: auth),
         ],
         child: MaterialApp(home: home),
@@ -982,6 +993,40 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('supervision_fila_1')), findsOneWidget);
       expect(find.byKey(const Key('supervision_error_banner')), findsOneWidget);
+    });
+  });
+
+  group('Exportar (HU-AD-11)', () {
+    testWidgets('exporta con el filtro y el orden de la tabla', (tester) async {
+      final exportacion = FakeExportacion();
+      final compartir = FakeCompartir();
+      final repo = _Supervision([_incidencia(1), _incidencia(2)]);
+      await montar(
+        tester,
+        repo,
+        pantalla(),
+        exportacion: exportacion,
+        compartir: compartir,
+      );
+      await tocar(tester, columna('Antigüedad'));
+      await tocar(tester, find.byKey(const ValueKey('supervision_exportar')));
+      await tocar(
+        tester,
+        find.byKey(const ValueKey('supervision_exportar_pdf')),
+      );
+      final (filtro, formato, _) = exportacion.pedidos.single;
+      expect(filtro, same(repo.filtros.last));
+      expect((filtro as FiltroSupervision).orden, ColumnaIncidencia.antiguedad);
+      expect(formato, FormatoExportacion.pdf);
+      expect(compartir.archivos.single.nombre, 'incidencias.pdf');
+    });
+
+    testWidgets('sin incidencias no se puede exportar', (tester) async {
+      await montar(tester, _Supervision(), pantalla());
+      final boton = tester.widget<IconButton>(
+        find.byKey(const ValueKey('supervision_exportar')),
+      );
+      expect(boton.onPressed, isNull);
     });
   });
 }

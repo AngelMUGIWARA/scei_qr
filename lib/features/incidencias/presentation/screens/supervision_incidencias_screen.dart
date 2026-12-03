@@ -7,6 +7,9 @@ import '../../../../dominio/incidencia.dart';
 import '../../../../dominio/permiso.dart';
 import '../../../../presentacion/acceso/ruta_protegida.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../exportacion/domain/repositories/exportacion_repository.dart';
+import '../../../exportacion/domain/usecases/exportar_usecases.dart';
+import '../../../exportacion/presentation/widgets/boton_exportar.dart';
 import '../../../usuarios/domain/repositories/usuarios_repository.dart';
 import '../../../usuarios/domain/usecases/listar_tecnicos_usecase.dart';
 import '../../domain/pagina_supervision.dart';
@@ -67,7 +70,18 @@ class SupervisionIncidenciasScreen extends StatelessWidget {
         builder: (context) {
           final provider = context.watch<SupervisionProvider>();
           return Scaffold(
-            appBar: AppBar(title: const Text('Supervisar incidencias')),
+            appBar: AppBar(
+              title: const Text('Supervisar incidencias'),
+              actions: [
+                BotonExportar(
+                  prefijo: 'supervision',
+                  habilitado: (provider.datos?.total ?? 0) > 0,
+                  exportar: (formato) => ExportarSupervisionUseCase(
+                    context.read<ExportacionRepository>(),
+                  )(provider.filtro, formato),
+                ),
+              ],
+            ),
             body: Column(
               children: [
                 _Filtros(provider: provider, selectorRango: selectorRango),

@@ -12,6 +12,18 @@ import 'usos_remote_data_source.dart';
 
 typedef TokenProvider = Future<String?> Function();
 
+/// HU-AD-08: filtros y orden de `GET /usos/historial`. La exportación
+/// (HU-AD-11) usa los mismos, sin página.
+Map<String, String> parametrosHistorialUso(FiltroHistorialUso filtro) => {
+  'desde': ?filtro.inicio?.toUtc().toIso8601String(),
+  'hasta': ?filtro.fin?.toUtc().toIso8601String(),
+  'laboratorio': ?filtro.laboratorio,
+  'equipoId': ?filtro.equipoId?.toString(),
+  'alumno': ?filtro.alumno,
+  'orden': filtro.orden.valorApi,
+  'dir': filtro.descendente ? 'desc' : 'asc',
+};
+
 class HttpUsosDataSource
     implements UsosRemoteDataSource, HistorialUsoRemoteDataSource {
   HttpUsosDataSource({
@@ -105,13 +117,7 @@ class HttpUsosDataSource
   Future<(List<UsoModel>, int)> historial(FiltroHistorialUso filtro) async {
     final uri = Uri.parse('$_normalizedBaseUrl/usos/historial').replace(
       queryParameters: {
-        'desde': ?filtro.inicio?.toUtc().toIso8601String(),
-        'hasta': ?filtro.fin?.toUtc().toIso8601String(),
-        'laboratorio': ?filtro.laboratorio,
-        'equipoId': ?filtro.equipoId?.toString(),
-        'alumno': ?filtro.alumno,
-        'orden': filtro.orden.valorApi,
-        'dir': filtro.descendente ? 'desc' : 'asc',
+        ...parametrosHistorialUso(filtro),
         'pagina': '${filtro.pagina}',
         'tamano': '${FiltroHistorialUso.tamano}',
       },
