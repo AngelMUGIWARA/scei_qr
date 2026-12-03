@@ -44,6 +44,7 @@ void main() {
       Permiso.administrarEquipos,
       Permiso.gestionarQr,
       Permiso.consultarHistorialUso,
+      Permiso.supervisarIncidencias,
       Permiso.consultarEstadisticas,
       Permiso.exportarReportes,
     },
@@ -68,15 +69,17 @@ void main() {
     for (final rol in Rol.values) {
       for (final permiso in Permiso.values) {
         final permitido = esperados[rol]!.contains(permiso);
-        test('${rol.name} ${permitido ? "SÍ" : "NO"} puede ${permiso.name}',
-                () {
-              final motivo = ReglaAcceso.validar(rol, permiso);
-              if (permitido) {
-                expect(motivo, isNull);
-              } else {
-                expect(motivo, 'No tienes permiso para esta acción');
-              }
-            });
+        test(
+          '${rol.name} ${permitido ? "SÍ" : "NO"} puede ${permiso.name}',
+          () {
+            final motivo = ReglaAcceso.validar(rol, permiso);
+            if (permitido) {
+              expect(motivo, isNull);
+            } else {
+              expect(motivo, 'No tienes permiso para esta acción');
+            }
+          },
+        );
       }
     }
   });
@@ -90,8 +93,11 @@ void main() {
       }.difference(esperados[Rol.alumno]!);
 
       for (final permiso in ajenos) {
-        expect(ReglaAcceso.validar(Rol.alumno, permiso), isNotNull,
-            reason: 'el alumno no debería tener ${permiso.name}');
+        expect(
+          ReglaAcceso.validar(Rol.alumno, permiso),
+          isNotNull,
+          reason: 'el alumno no debería tener ${permiso.name}',
+        );
       }
     });
 
@@ -104,8 +110,11 @@ void main() {
         Permiso.gestionarAlumnos,
       ];
       for (final permiso in prohibidos) {
-        expect(ReglaAcceso.validar(Rol.soporteTecnico, permiso), isNotNull,
-            reason: 'soporte no debería tener ${permiso.name}');
+        expect(
+          ReglaAcceso.validar(Rol.soporteTecnico, permiso),
+          isNotNull,
+          reason: 'soporte no debería tener ${permiso.name}',
+        );
       }
       expect(
         ReglaAcceso.validar(Rol.soporteTecnico, Permiso.atenderIncidencia),
@@ -113,17 +122,19 @@ void main() {
       );
     });
 
-    test('administrador supervisa incidencias pero no las atiende (HU-AD-09)',
-            () {
-          expect(
-            ReglaAcceso.validar(Rol.administrador, Permiso.consultarIncidencias),
-            isNull,
-          );
-          expect(
-            ReglaAcceso.validar(Rol.administrador, Permiso.atenderIncidencia),
-            isNotNull,
-          );
-        });
+    test(
+      'administrador supervisa incidencias pero no las atiende (HU-AD-09)',
+      () {
+        expect(
+          ReglaAcceso.validar(Rol.administrador, Permiso.consultarIncidencias),
+          isNull,
+        );
+        expect(
+          ReglaAcceso.validar(Rol.administrador, Permiso.atenderIncidencia),
+          isNotNull,
+        );
+      },
+    );
   });
 
   group('Sin sesión y mensajes (criterio 5)', () {
@@ -135,8 +146,10 @@ void main() {
     });
 
     test('el rechazo no expone datos del usuario ni del permiso', () {
-      final motivo =
-      ReglaAcceso.validar(Rol.alumno, Permiso.administrarEquipos)!;
+      final motivo = ReglaAcceso.validar(
+        Rol.alumno,
+        Permiso.administrarEquipos,
+      )!;
       expect(motivo.contains('administrarEquipos'), isFalse);
       expect(motivo.contains('alumno'), isFalse);
     });
@@ -151,8 +164,10 @@ void main() {
     });
 
     test('sesión vencida pide iniciar sesión de nuevo', () {
-      final vencida =
-      sesionDe(Rol.alumno, expiraEn: ahora.subtract(const Duration(minutes: 1)));
+      final vencida = sesionDe(
+        Rol.alumno,
+        expiraEn: ahora.subtract(const Duration(minutes: 1)),
+      );
       expect(
         ReglaAcceso.validarSesion(vencida, Permiso.registrarUso, ahora),
         'Tu sesión expiró, inicia sesión de nuevo',

@@ -32,6 +32,7 @@ class ReglaAcceso {
       Permiso.administrarEquipos,
       Permiso.gestionarQr,
       Permiso.consultarHistorialUso,
+      Permiso.supervisarIncidencias,
       Permiso.consultarEstadisticas,
       Permiso.exportarReportes,
     },
@@ -49,10 +50,10 @@ class ReglaAcceso {
   /// Igual que [validar], pero además revisa que la sesión exista y siga
   /// vigente. Es lo que usará el guard de la app.
   static String? validarSesion(
-      Sesion? sesion,
-      Permiso permiso,
-      DateTime ahora,
-      ) {
+    Sesion? sesion,
+    Permiso permiso,
+    DateTime ahora,
+  ) {
     if (sesion == null) return 'Inicia sesión para continuar';
     if (!sesion.estaVigente(ahora)) {
       return 'Tu sesión expiró, inicia sesión de nuevo';

@@ -21,6 +21,7 @@ enum Permiso {
   administrarEquipos,
   gestionarQr,
   consultarHistorialUso,
+  supervisarIncidencias, // HU-AD-09: todas, con su avance y atraso
   consultarEstadisticas,
   exportarReportes,
 }
