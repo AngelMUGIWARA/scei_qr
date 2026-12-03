@@ -160,7 +160,8 @@ Base: `/api/v1`. Todas las rutas protegidas envían `Authorization: Bearer <jwt>
 | POST | `/incidencias/:id/notas` | SOPORTE | HU-ST-06 (solo resueltas; texto de 1 a 1000 caracteres; `idempotencyKey` opcional evita duplicados; responde el detalle) |
 | GET | `/incidencias/qr/:qrToken` | SOPORTE | HU-ST-09 (equipo escaneado y sus incidencias abiertas, pendientes primero; 404 si el QR no es válido o el equipo está dado de baja) |
 | GET | `/incidencias/historial` | SOPORTE, ADMIN | Anterior a HU-ST-07; la app usa `GET /incidencias?asignadas=mias&estado=RESUELTA&fechaDe=resolucion` |
-| GET | `/reportes/estadisticas` | ADMIN | HU-AD-10 |
+| GET | `/reportes/estadisticas` | ADMIN | Totales generales sin periodo |
+| GET | `/reportes/dashboard?desde=&hasta=` | ADMIN | HU-AD-10 (fechas opcionales; `desde` incluido y `hasta` no; las incidencias cuentan por fecha de reporte y los usos por inicio. Responde `incidencias` con `total`, `pendientes`, `enAtencion`, `resueltas`, `porLaboratorio` (de más a menos incidencias, sin laboratorio como `null`), `resolucion` (`promedioSegundos` de las reportadas en el periodo ya resueltas, o `null`, y cuántas son) y `equiposConMas` (5); y `usos` con `total`, `enCurso`, `segundos` (solo terminados) y `equiposMasUsados` (5, por número de usos). Los empates se resuelven por código del equipo) |
 | GET | `/reportes/exportar?format=xlsx\|pdf` | ADMIN | HU-AD-11 |
 
 ### Reglas de negocio clave
