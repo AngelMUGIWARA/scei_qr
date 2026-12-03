@@ -30,6 +30,17 @@ backend. Para redirigir ese puerto se usa `adb reverse`.
 - Emulador Android iniciado o teléfono Android conectado por USB con depuración
   USB autorizada.
 
+### Notificaciones push (opcional)
+
+La app compila y funciona sin Firebase; sin él no recibe notificaciones push.
+Para recibirlas, descargar la configuración Android del proyecto `sceiqr` (no se
+versiona):
+
+```powershell
+firebase login
+firebase apps:sdkconfig ANDROID 1:239575527898:android:9f8e6c93b009880ebc90e3 --project sceiqr -o android/app/google-services.json
+```
+
 ### Configurar el túnel
 
 Con el emulador o el teléfono conectado, ejecutar desde la raíz del proyecto:

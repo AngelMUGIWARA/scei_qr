@@ -134,7 +134,7 @@ Base: `/api/v1`. Todas las rutas protegidas envían `Authorization: Bearer <jwt>
 | Método | Ruta | Rol permitido | Historia |
 |---|---|---|---|
 | POST | `/auth/login` | público | HU-AL-01, HU-ST-01, HU-AD-01 |
-| POST | `/auth/logout` | autenticado | HU-GEN-02 |
+| POST | `/auth/logout` | autenticado | HU-GEN-02 (también quita el token de notificaciones: ese teléfono deja de recibir avisos de la cuenta) |
 | GET | `/usuarios` | ADMIN | HU-AD-03, HU-AD-12 |
 | POST | `/usuarios` | ADMIN | HU-AD-02, HU-AD-12 |
 | PATCH | `/usuarios/:id` | ADMIN | HU-AD-03, HU-AD-12 |
@@ -164,6 +164,8 @@ Base: `/api/v1`. Todas las rutas protegidas envían `Authorization: Bearer <jwt>
 | GET | `/incidencias/historial` | SOPORTE, ADMIN | Anterior a HU-ST-07; la app usa `GET /incidencias?asignadas=mias&estado=RESUELTA&fechaDe=resolucion` |
 | GET | `/reportes/estadisticas` | ADMIN | Totales generales sin periodo |
 | GET | `/reportes/dashboard?desde=&hasta=` | ADMIN | HU-AD-10 (fechas opcionales; `desde` incluido y `hasta` no; las incidencias cuentan por fecha de reporte y los usos por inicio. Responde `incidencias` con `total`, `pendientes`, `enAtencion`, `resueltas`, `porLaboratorio` (de más a menos incidencias, sin laboratorio como `null`), `resolucion` (`promedioSegundos` de las reportadas en el periodo ya resueltas, o `null`, y cuántas son) y `equiposConMas` (5); y `usos` con `total`, `enCurso`, `segundos` (solo terminados) y `equiposMasUsados` (5, por número de usos). Los empates se resuelven por código del equipo) |
+| POST | `/notificaciones/token` | autenticado | HU-AL-09, HU-ST-08 (`{token}` de FCM del teléfono, sin espacios, hasta 4096 caracteres; un token por usuario, el último; si ese teléfono era de otra cuenta, se le quita a esa cuenta; 201) |
+| DELETE | `/notificaciones/token` | autenticado | HU-AL-09, HU-ST-08 (el teléfono deja de recibir avisos de la cuenta; 204) |
 | GET | `/reportes/exportar?format=xlsx\|pdf` | ADMIN | Totales generales en Excel o PDF; la app usa las dos exportaciones de HU-AD-11 |
 
 ### Reglas de negocio clave

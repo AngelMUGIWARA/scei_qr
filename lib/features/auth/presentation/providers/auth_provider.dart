@@ -25,6 +25,11 @@ class AuthProvider extends ChangeNotifier {
   final RestoreSessionUseCase restoreSessionUseCase;
   final CerrarSesionUseCase cerrarSesionUseCase;
 
+  /// HU-AL-09 y HU-ST-08: se llama con la sesión que se va a cerrar, mientras
+  /// su token todavía sirve (por ejemplo, para que el teléfono deje de recibir
+  /// notificaciones). Si falla, la sesión se cierra igual.
+  Future<void> Function(Sesion sesion)? antesDeCerrar;
+
   AuthStatus _status = AuthStatus.initial;
   Sesion? _session;
   String? _errorMessage;
@@ -92,6 +97,15 @@ class AuthProvider extends ChangeNotifier {
   /// cambio y las rutas protegidas dejan de ser accesibles (no se puede volver
   /// con el botón "atrás" porque se limpia la pila de navegación).
   Future<void> cerrarSesion() async {
+    final sesion = _session;
+    final previo = antesDeCerrar;
+    if (sesion != null && previo != null) {
+      try {
+        await previo(sesion);
+      } catch (_) {
+        // No impide cerrar la sesión.
+      }
+    }
     try {
       await cerrarSesionUseCase();
     } catch (_) {

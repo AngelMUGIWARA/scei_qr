@@ -12,3 +12,7 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# HU-AL-09 / HU-ST-08: configuración de Firebase de cada equipo; no se versiona.
+# Se descarga con: firebase apps:sdkconfig ANDROID <app-id> --project sceiqr
+app/google-services.json

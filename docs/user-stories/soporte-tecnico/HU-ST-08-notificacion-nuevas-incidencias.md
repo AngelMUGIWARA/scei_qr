@@ -19,16 +19,18 @@
 ---
 
 ### Criterios de Aceptación (Confirmation / Pruebas)
-- [ ] Se envía una notificación al soporte técnico cuando se crea una incidencia nueva.
-- [ ] La notificación indica equipo y laboratorio.
-- [ ] Al tocarla se abre el detalle de la incidencia.
+- [x] Se envía una notificación al soporte técnico cuando se crea una incidencia nueva.
+- [x] La notificación indica equipo y laboratorio.
+- [x] Al tocarla se abre el detalle de la incidencia.
 
 ---
 
 ### Tareas de Ingeniería (Engineering Tasks)
-- [ ] Disparar notificación push al crearse una incidencia nueva.
-- [ ] Incluir equipo y laboratorio en el contenido de la notificación.
-- [ ] Manejar la navegación al detalle desde la notificación.
+- [x] Disparar notificación push al crearse una incidencia nueva.
+- [x] Incluir equipo y laboratorio en el contenido de la notificación.
+- [x] Manejar la navegación al detalle desde la notificación.
+
+> **Implementación:** al crearse una incidencia (no en los reintentos del mismo reporte), se avisa a todos los técnicos de soporte activos con teléfono registrado. La notificación dice "Nueva incidencia INC-AAAA-NNNN" y, debajo, el código del equipo, el laboratorio, el tipo y el título. Al tocarla se abre el detalle de la incidencia, solo con la cuenta a la que va dirigida. Ver la nota de HU-AL-09 para el registro del teléfono y el aviso con la app abierta.
 
 ---
 
