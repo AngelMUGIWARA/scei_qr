@@ -25,6 +25,9 @@ import 'package:scei_qr/features/incidencias/domain/repositories/incidencias_rep
 import 'package:scei_qr/features/usos/domain/pagina_usos.dart';
 import 'package:scei_qr/dominio/filtro_historial_uso.dart';
 import 'package:scei_qr/dominio/filtro_supervision.dart';
+import 'package:scei_qr/dominio/estadisticas.dart';
+import 'package:scei_qr/dominio/periodo_estadisticas.dart';
+import 'package:scei_qr/features/estadisticas/domain/repositories/estadisticas_repository.dart';
 import 'package:scei_qr/features/incidencias/domain/pagina_supervision.dart';
 import 'package:scei_qr/features/incidencias/domain/repositories/supervision_repository.dart';
 import 'package:scei_qr/features/usos/domain/pagina_historial_uso.dart';
@@ -225,6 +228,7 @@ void main() {
         usosRepository: _FakeUsosRepository(),
         historialUsoRepository: _FakeHistorialUso(),
         supervisionRepository: _FakeSupervision(),
+        estadisticasRepository: _FakeEstadisticas(),
         incidenciasRepository: _FakeIncidenciasRepository(),
         colaUsosPendientes: FakeColaUsosPendientes(),
       ),
@@ -265,6 +269,7 @@ void main() {
         usosRepository: _FakeUsosRepository(),
         historialUsoRepository: _FakeHistorialUso(),
         supervisionRepository: _FakeSupervision(),
+        estadisticasRepository: _FakeEstadisticas(),
         incidenciasRepository: _FakeIncidenciasRepository(),
         colaUsosPendientes: FakeColaUsosPendientes([
           pendiente('PC-PROPIA', 1),
@@ -288,6 +293,7 @@ void main() {
     usosRepository: _FakeUsosRepository(),
     historialUsoRepository: _FakeHistorialUso(),
     supervisionRepository: _FakeSupervision(),
+    estadisticasRepository: _FakeEstadisticas(),
     incidenciasRepository: _FakeIncidenciasRepository(),
     colaUsosPendientes: FakeColaUsosPendientes(),
     ambiente: ambiente,
@@ -318,5 +324,11 @@ class _FakeHistorialUso implements HistorialUsoRepository {
 class _FakeSupervision implements SupervisionRepository {
   @override
   Future<PaginaSupervision> consultar(FiltroSupervision filtro) =>
+      throw UnimplementedError();
+}
+
+class _FakeEstadisticas implements EstadisticasRepository {
+  @override
+  Future<Dashboard> consultar(PeriodoEstadisticas periodo) =>
       throw UnimplementedError();
 }

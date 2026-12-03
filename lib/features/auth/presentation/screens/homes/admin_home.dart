@@ -8,6 +8,7 @@ import '../../../../alumnos/presentation/screens/gestion_alumnos_screen.dart';
 import '../../../../equipos/presentation/screens/gestionar_codigos_qr_screen.dart';
 import '../../../../equipos/presentation/screens/listar_equipos_screen.dart';
 import '../../../../equipos/presentation/screens/registrar_equipo_screen.dart';
+import '../../../../estadisticas/presentation/screens/estadisticas_screen.dart';
 import '../../../../incidencias/presentation/screens/supervision_incidencias_screen.dart';
 import '../../../../usuarios/presentation/screens/administrar_tecnicos_screen.dart';
 import '../../../../usuarios/presentation/screens/registrar_tecnico_screen.dart';
@@ -98,7 +99,8 @@ class AdminHome extends StatelessWidget {
         titulo: 'Consultar estadísticas',
         permiso: Permiso.consultarEstadisticas,
         icono: Icons.bar_chart,
-        alSeleccionar: () => _proximamente(context, 'Consultar estadísticas'),
+        alSeleccionar: () =>
+            Navigator.of(context).push(EstadisticasScreen.ruta()),
       ),
       OpcionMenu(
         titulo: 'Exportar reportes',
