@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
 import 'core/config/ambiente.dart';
+import 'core/compartir/compartir_archivo.dart';
 import 'core/config/app_config.dart';
 import 'core/logger_seguro.dart';
 import 'core/storage/secure_storage_service.dart';
@@ -24,6 +25,8 @@ import 'features/equipos/data/datasources/http_equipos_data_source.dart';
 import 'features/equipos/data/repositories/equipos_repository_impl.dart';
 import 'features/equipos/domain/repositories/equipos_repository.dart';
 import 'features/estadisticas/data/datasources/http_estadisticas_data_source.dart';
+import 'features/exportacion/data/http_exportacion_repository.dart';
+import 'features/exportacion/domain/repositories/exportacion_repository.dart';
 import 'features/estadisticas/data/repositories/estadisticas_repository_impl.dart';
 import 'features/estadisticas/domain/repositories/estadisticas_repository.dart';
 import 'features/incidencias/data/datasources/http_incidencias_data_source.dart';
@@ -114,6 +117,12 @@ void main() {
   final supervisionRepository = SupervisionRepositoryImpl(
     incidenciasDataSource,
   );
+  // HU-AD-11: exportación a PDF o CSV.
+  final exportacionRepository = HttpExportacionRepository(
+    baseUrl: AppConfig.apiBaseUrl,
+    tokenProvider: storage.readAccessToken,
+    client: http.Client(),
+  );
   // HU-AD-10: estadísticas del administrador.
   final estadisticasRepository = EstadisticasRepositoryImpl(
     HttpEstadisticasDataSource(
@@ -139,6 +148,7 @@ void main() {
       incidenciasRepository: incidenciasRepository,
       supervisionRepository: supervisionRepository,
       estadisticasRepository: estadisticasRepository,
+      exportacionRepository: exportacionRepository,
       colaUsosPendientes: colaUsosPendientes,
     ),
   );
@@ -156,6 +166,8 @@ class SceiQrApp extends StatelessWidget {
     required this.incidenciasRepository,
     required this.supervisionRepository,
     required this.estadisticasRepository,
+    required this.exportacionRepository,
+    this.compartirArchivo = const SharePlusCompartirArchivo(),
     required this.colaUsosPendientes,
     this.ambiente,
   });
@@ -169,6 +181,8 @@ class SceiQrApp extends StatelessWidget {
   final IncidenciasRepository incidenciasRepository;
   final SupervisionRepository supervisionRepository;
   final EstadisticasRepository estadisticasRepository;
+  final ExportacionRepository exportacionRepository;
+  final CompartirArchivo compartirArchivo;
   final ColaUsosPendientesRepository colaUsosPendientes;
 
   /// Ambiente para el banner; por defecto [Ambiente.actual].
@@ -189,6 +203,8 @@ class SceiQrApp extends StatelessWidget {
         Provider<IncidenciasRepository>.value(value: incidenciasRepository),
         Provider<SupervisionRepository>.value(value: supervisionRepository),
         Provider<EstadisticasRepository>.value(value: estadisticasRepository),
+        Provider<ExportacionRepository>.value(value: exportacionRepository),
+        Provider<CompartirArchivo>.value(value: compartirArchivo),
         Provider<ColaUsosPendientesRepository>.value(value: colaUsosPendientes),
         ChangeNotifierProvider<AuthProvider>(
           create: (_) => AuthProvider(

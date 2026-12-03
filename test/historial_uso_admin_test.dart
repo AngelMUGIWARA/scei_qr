@@ -6,7 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
+import 'package:scei_qr/core/compartir/compartir_archivo.dart';
 import 'package:scei_qr/core/errors/app_exception.dart';
+import 'package:scei_qr/dominio/exportacion.dart';
+import 'package:scei_qr/features/exportacion/domain/repositories/exportacion_repository.dart';
 import 'package:scei_qr/dominio/equipo.dart';
 import 'package:scei_qr/dominio/filtro_historial_uso.dart';
 import 'package:scei_qr/dominio/rol.dart';
@@ -29,6 +32,7 @@ import 'package:scei_qr/features/usos/presentation/providers/historial_uso_provi
 import 'package:scei_qr/features/usos/presentation/screens/historial_uso_screen.dart';
 
 import 'fakes_auth.dart';
+import 'fakes_exportacion.dart';
 
 const _a1 = Equipo(
   id: 1,
@@ -555,6 +559,8 @@ void main() {
     _Historial repo,
     Widget home, {
     Rol rol = Rol.administrador,
+    FakeExportacion? exportacion,
+    FakeCompartir? compartir,
   }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1;
@@ -580,6 +586,10 @@ void main() {
         providers: [
           Provider<HistorialUsoRepository>.value(value: repo),
           Provider<EquiposRepository>.value(value: _Equipos()),
+          Provider<ExportacionRepository>.value(
+            value: exportacion ?? FakeExportacion(),
+          ),
+          Provider<CompartirArchivo>.value(value: compartir ?? FakeCompartir()),
           ChangeNotifierProvider.value(value: auth),
         ],
         child: MaterialApp(home: home),
@@ -901,6 +911,41 @@ void main() {
         find.byKey(const Key('historial_uso_error_banner')),
         findsOneWidget,
       );
+    });
+  });
+
+  group('Exportar (HU-AD-11)', () {
+    testWidgets('exporta con el filtro y el orden de la tabla', (tester) async {
+      final exportacion = FakeExportacion();
+      final compartir = FakeCompartir();
+      final repo = _Historial([for (var i = 1; i <= 25; i++) _uso(i)]);
+      await montar(
+        tester,
+        repo,
+        const HistorialUsoScreen(),
+        exportacion: exportacion,
+        compartir: compartir,
+      );
+      await tocar(tester, columna('Alumno'));
+      await tocar(tester, find.byKey(const ValueKey('historial_uso_exportar')));
+      await tocar(
+        tester,
+        find.byKey(const ValueKey('historial_uso_exportar_csv')),
+      );
+      final (filtro, formato, zona) = exportacion.pedidos.single;
+      expect(filtro, same(repo.filtros.last));
+      expect((filtro as FiltroHistorialUso).orden, ColumnaUso.alumno);
+      expect(formato, FormatoExportacion.csv);
+      expect(zona, DateTime.now().timeZoneOffset.inMinutes);
+      expect(compartir.archivos.single.nombre, 'historial-uso.csv');
+    });
+
+    testWidgets('sin registros no se puede exportar', (tester) async {
+      await montar(tester, _Historial(), const HistorialUsoScreen());
+      final boton = tester.widget<IconButton>(
+        find.byKey(const ValueKey('historial_uso_exportar')),
+      );
+      expect(boton.onPressed, isNull);
     });
   });
 }

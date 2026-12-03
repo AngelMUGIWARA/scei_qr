@@ -7,6 +7,9 @@ import '../../../../dominio/uso.dart';
 import '../../../../presentacion/acceso/ruta_protegida.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../equipos/domain/repositories/equipos_repository.dart';
+import '../../../exportacion/domain/repositories/exportacion_repository.dart';
+import '../../../exportacion/domain/usecases/exportar_usecases.dart';
+import '../../../exportacion/presentation/widgets/boton_exportar.dart';
 import '../../../equipos/domain/usecases/listar_equipos_usecase.dart';
 import '../../../incidencias/presentation/widgets/filtros_incidencias.dart'
     show SelectorRango, elegirRango;
@@ -48,7 +51,18 @@ class HistorialUsoScreen extends StatelessWidget {
         builder: (context) {
           final provider = context.watch<HistorialUsoProvider>();
           return Scaffold(
-            appBar: AppBar(title: const Text('Historial de uso')),
+            appBar: AppBar(
+              title: const Text('Historial de uso'),
+              actions: [
+                BotonExportar(
+                  prefijo: 'historial_uso',
+                  habilitado: (provider.datos?.total ?? 0) > 0,
+                  exportar: (formato) => ExportarHistorialUsoUseCase(
+                    context.read<ExportacionRepository>(),
+                  )(provider.filtro, formato),
+                ),
+              ],
+            ),
             body: Column(
               children: [
                 _Filtros(provider: provider, selectorRango: selectorRango),

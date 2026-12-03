@@ -26,6 +26,7 @@ import 'package:scei_qr/features/usos/domain/pagina_usos.dart';
 import 'package:scei_qr/dominio/filtro_historial_uso.dart';
 import 'package:scei_qr/dominio/filtro_supervision.dart';
 import 'package:scei_qr/dominio/estadisticas.dart';
+import 'package:scei_qr/features/exportacion/domain/repositories/exportacion_repository.dart';
 import 'package:scei_qr/dominio/periodo_estadisticas.dart';
 import 'package:scei_qr/features/estadisticas/domain/repositories/estadisticas_repository.dart';
 import 'package:scei_qr/features/incidencias/domain/pagina_supervision.dart';
@@ -229,6 +230,7 @@ void main() {
         historialUsoRepository: _FakeHistorialUso(),
         supervisionRepository: _FakeSupervision(),
         estadisticasRepository: _FakeEstadisticas(),
+        exportacionRepository: _FakeExportacion(),
         incidenciasRepository: _FakeIncidenciasRepository(),
         colaUsosPendientes: FakeColaUsosPendientes(),
       ),
@@ -270,6 +272,7 @@ void main() {
         historialUsoRepository: _FakeHistorialUso(),
         supervisionRepository: _FakeSupervision(),
         estadisticasRepository: _FakeEstadisticas(),
+        exportacionRepository: _FakeExportacion(),
         incidenciasRepository: _FakeIncidenciasRepository(),
         colaUsosPendientes: FakeColaUsosPendientes([
           pendiente('PC-PROPIA', 1),
@@ -294,6 +297,7 @@ void main() {
     historialUsoRepository: _FakeHistorialUso(),
     supervisionRepository: _FakeSupervision(),
     estadisticasRepository: _FakeEstadisticas(),
+    exportacionRepository: _FakeExportacion(),
     incidenciasRepository: _FakeIncidenciasRepository(),
     colaUsosPendientes: FakeColaUsosPendientes(),
     ambiente: ambiente,
@@ -331,4 +335,9 @@ class _FakeEstadisticas implements EstadisticasRepository {
   @override
   Future<Dashboard> consultar(PeriodoEstadisticas periodo) =>
       throw UnimplementedError();
+}
+
+class _FakeExportacion implements ExportacionRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }

@@ -17,6 +17,25 @@ import 'supervision_remote_data_source.dart';
 
 typedef TokenProvider = Future<String?> Function();
 
+/// HU-AD-09: filtros y orden de `GET /incidencias/supervision`. La
+/// exportación (HU-AD-11) usa los mismos, sin página.
+Map<String, String> parametrosSupervision(FiltroSupervision filtro) {
+  final orden = filtro.orden;
+  return {
+    'estado': ?filtro.estado?.valorApi,
+    'laboratorio': ?filtro.laboratorio,
+    'tecnicoId': ?filtro.tecnicoId?.toString(),
+    if (filtro.sinAsignar) 'sinAsignar': 'true',
+    if (filtro.atrasadas) 'atrasadas': 'true',
+    'desde': ?filtro.inicio?.toUtc().toIso8601String(),
+    'hasta': ?filtro.fin?.toUtc().toIso8601String(),
+    if (orden != null) ...{
+      'orden': orden.valorApi,
+      'dir': filtro.descendente ? 'desc' : 'asc',
+    },
+  };
+}
+
 /// Implementación HTTP del datasource de incidencias (HU-AL-06).
 ///
 /// Contrato real (`scei_qr_api`, `app/api/v1/routers/incidencias.py`):
@@ -131,20 +150,9 @@ class HttpIncidenciasDataSource
   Future<(List<IncidenciaModel>, int)> supervision(
     FiltroSupervision filtro,
   ) async {
-    final orden = filtro.orden;
     final uri = Uri.parse('$_base/incidencias/supervision').replace(
       queryParameters: {
-        'estado': ?filtro.estado?.valorApi,
-        'laboratorio': ?filtro.laboratorio,
-        'tecnicoId': ?filtro.tecnicoId?.toString(),
-        if (filtro.sinAsignar) 'sinAsignar': 'true',
-        if (filtro.atrasadas) 'atrasadas': 'true',
-        'desde': ?filtro.inicio?.toUtc().toIso8601String(),
-        'hasta': ?filtro.fin?.toUtc().toIso8601String(),
-        if (orden != null) ...{
-          'orden': orden.valorApi,
-          'dir': filtro.descendente ? 'desc' : 'asc',
-        },
+        ...parametrosSupervision(filtro),
         'pagina': '${filtro.pagina}',
         'tamano': '${FiltroSupervision.tamano}',
       },
