@@ -5,12 +5,15 @@ import 'package:http/http.dart' as http;
 
 import '../../../../core/config/app_config.dart';
 import '../../../../core/errors/app_exception.dart';
+import '../../../../dominio/filtro_historial_uso.dart';
 import '../models/uso_model.dart';
+import 'historial_uso_remote_data_source.dart';
 import 'usos_remote_data_source.dart';
 
 typedef TokenProvider = Future<String?> Function();
 
-class HttpUsosDataSource implements UsosRemoteDataSource {
+class HttpUsosDataSource
+    implements UsosRemoteDataSource, HistorialUsoRemoteDataSource {
   HttpUsosDataSource({
     required this.baseUrl,
     required this.tokenProvider,
@@ -92,6 +95,44 @@ class HttpUsosDataSource implements UsosRemoteDataSource {
             return UsoModel.fromJson(item);
           })
           .toList(growable: false);
+    } catch (_) {
+      throw const ServerException();
+    }
+  }
+
+  /// HU-AD-08: `desde` y `hasta` son los límites de los días locales.
+  @override
+  Future<(List<UsoModel>, int)> historial(FiltroHistorialUso filtro) async {
+    final uri = Uri.parse('$_normalizedBaseUrl/usos/historial').replace(
+      queryParameters: {
+        'desde': ?filtro.inicio?.toUtc().toIso8601String(),
+        'hasta': ?filtro.fin?.toUtc().toIso8601String(),
+        'laboratorio': ?filtro.laboratorio,
+        'equipoId': ?filtro.equipoId?.toString(),
+        'alumno': ?filtro.alumno,
+        'orden': filtro.orden.valorApi,
+        'dir': filtro.descendente ? 'desc' : 'asc',
+        'pagina': '${filtro.pagina}',
+        'tamano': '${FiltroHistorialUso.tamano}',
+      },
+    );
+    final response = await _solicitar('GET', uri);
+    if (response.statusCode != 200) {
+      _throwHttpError(
+        response,
+        mensaje403: 'Solo el administrador consulta el historial de uso.',
+        mensaje404: 'No se encontró el historial de uso.',
+      );
+    }
+    try {
+      final json = jsonDecode(response.body) as Map<String, dynamic>;
+      return (
+        [
+          for (final item in json['items'] as List)
+            UsoModel.fromJson(item as Map<String, dynamic>),
+        ],
+        (json['total'] as num).toInt(),
+      );
     } catch (_) {
       throw const ServerException();
     }

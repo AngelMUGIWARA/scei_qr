@@ -10,6 +10,7 @@ import '../../../../equipos/presentation/screens/listar_equipos_screen.dart';
 import '../../../../equipos/presentation/screens/registrar_equipo_screen.dart';
 import '../../../../usuarios/presentation/screens/administrar_tecnicos_screen.dart';
 import '../../../../usuarios/presentation/screens/registrar_tecnico_screen.dart';
+import '../../../../usos/presentation/screens/historial_uso_screen.dart';
 import '../../providers/auth_provider.dart';
 import '../../rol_ui.dart';
 import 'boton_cerrar_sesion.dart';
@@ -83,7 +84,7 @@ class AdminHome extends StatelessWidget {
         permiso: Permiso.consultarHistorialUso,
         icono: Icons.history,
         alSeleccionar: () =>
-            _proximamente(context, 'Consultar historial de uso'),
+            Navigator.of(context).push(HistorialUsoScreen.ruta()),
       ),
       OpcionMenu(
         titulo: 'Supervisar incidencias',

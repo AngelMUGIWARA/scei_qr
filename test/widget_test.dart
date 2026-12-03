@@ -23,6 +23,9 @@ import 'package:scei_qr/features/alumnos/domain/repositories/alumnos_repository.
 import 'package:scei_qr/features/equipos/domain/repositories/equipos_repository.dart';
 import 'package:scei_qr/features/incidencias/domain/repositories/incidencias_repository.dart';
 import 'package:scei_qr/features/usos/domain/pagina_usos.dart';
+import 'package:scei_qr/dominio/filtro_historial_uso.dart';
+import 'package:scei_qr/features/usos/domain/pagina_historial_uso.dart';
+import 'package:scei_qr/features/usos/domain/repositories/historial_uso_repository.dart';
 import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
 import 'package:scei_qr/features/usos/domain/uso_pendiente.dart';
 import 'package:scei_qr/features/usuarios/domain/repositories/usuarios_repository.dart';
@@ -217,6 +220,7 @@ void main() {
         equiposRepository: _FakeEquiposRepository(),
         alumnosRepository: _FakeAlumnosRepository(),
         usosRepository: _FakeUsosRepository(),
+        historialUsoRepository: _FakeHistorialUso(),
         incidenciasRepository: _FakeIncidenciasRepository(),
         colaUsosPendientes: FakeColaUsosPendientes(),
       ),
@@ -255,6 +259,7 @@ void main() {
         equiposRepository: _FakeEquiposRepository(),
         alumnosRepository: _FakeAlumnosRepository(),
         usosRepository: _FakeUsosRepository(),
+        historialUsoRepository: _FakeHistorialUso(),
         incidenciasRepository: _FakeIncidenciasRepository(),
         colaUsosPendientes: FakeColaUsosPendientes([
           pendiente('PC-PROPIA', 1),
@@ -276,6 +281,7 @@ void main() {
     equiposRepository: _FakeEquiposRepository(),
     alumnosRepository: _FakeAlumnosRepository(),
     usosRepository: _FakeUsosRepository(),
+    historialUsoRepository: _FakeHistorialUso(),
     incidenciasRepository: _FakeIncidenciasRepository(),
     colaUsosPendientes: FakeColaUsosPendientes(),
     ambiente: ambiente,
@@ -295,4 +301,10 @@ void main() {
 
     expect(find.byType(Banner), findsNothing);
   });
+}
+
+class _FakeHistorialUso implements HistorialUsoRepository {
+  @override
+  Future<PaginaHistorialUso> consultarHistorial(FiltroHistorialUso filtro) =>
+      throw UnimplementedError();
 }

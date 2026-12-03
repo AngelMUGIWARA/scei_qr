@@ -10,6 +10,7 @@ class UsoModel {
     required this.estado,
     this.fin,
     this.equipo,
+    this.alumno,
   });
 
   final int id;
@@ -19,6 +20,7 @@ class UsoModel {
   final DateTime? fin;
   final EstadoUso estado;
   final EquipoModel? equipo;
+  final AlumnoDeUso? alumno;
 
   factory UsoModel.fromJson(Map<String, dynamic> json) {
     final rawId = json['id'];
@@ -46,6 +48,23 @@ class UsoModel {
       equipo: rawEquipo is Map<String, dynamic>
           ? EquipoModel.fromJson(rawEquipo)
           : null,
+      alumno: _alumno(json['alumno']),
+    );
+  }
+
+  /// HU-AD-08: solo lo incluye el historial del administrador.
+  static AlumnoDeUso? _alumno(Object? valor) {
+    if (valor is! Map<String, dynamic>) return null;
+    final id = valor['id'];
+    final usuario = valor['username'];
+    if (id is! num || usuario is! String) return null;
+    final nombre = valor['fullName'];
+    final matricula = valor['matricula'];
+    return AlumnoDeUso(
+      id: id.toInt(),
+      usuario: usuario,
+      nombre: nombre is String && nombre.isNotEmpty ? nombre : usuario,
+      matricula: matricula is String && matricula.isNotEmpty ? matricula : null,
     );
   }
 
@@ -57,6 +76,7 @@ class UsoModel {
     fin: fin,
     estado: estado,
     equipo: equipo?.toEntity(),
+    alumno: alumno,
   );
 
   static DateTime? _fecha(Object? value) {
