@@ -35,5 +35,3 @@
 - [ ] Pruebas de integración del flujo escaneo → registro.
 
 > **Nota (refactor de HU-AD-06):** el registro exige el token del QR escaneado, y la API ya no lo devuelve en ninguna consulta, así que el uso solo se puede registrar escaneando la etiqueta de la computadora.
-
-> **Nota (refactor de HU-AL-04):** si el equipo ya está en uso por otro alumno, quien escanea no puede finalizar ese uso porque no es suyo. Se le indica: *"El equipo "LAB-PC-001" ya está en uso por otro alumno. Pide a administración que lo finalice o espera a que se libere."* El equipo se libera cuando el dueño finaliza su uso, cuando administración lo finaliza desde el Historial de uso (HU-AD-08) o, como máximo, a las 4 horas con el cierre automático (HU-AL-04).
