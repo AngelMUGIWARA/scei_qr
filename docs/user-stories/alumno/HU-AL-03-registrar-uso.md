@@ -33,3 +33,5 @@
 - [ ] Validar que no exista un registro activo duplicado para el alumno o el equipo.
 - [ ] Manejar el registro sin conexión y su reintento de envío.
 - [ ] Pruebas de integración del flujo escaneo → registro.
+
+> **Nota (refactor de HU-AD-06):** el registro exige el token del QR escaneado, y la API ya no lo devuelve en ninguna consulta, así que el uso solo se puede registrar escaneando la etiqueta de la computadora.

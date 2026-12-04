@@ -30,7 +30,6 @@ void main() {
         'descripcion': null,
         'ubicacion': 'Fila A',
         'laboratorio': 'Laboratorio de Cómputo 1',
-        'qrToken': 'qr-token',
         'activo': true,
         'createdAt': '2026-11-05T12:00:00.000Z',
       });
@@ -46,7 +45,6 @@ void main() {
         'nombre': 'PC',
         'descripcion': null,
         'ubicacion': 'Fila A',
-        'qrToken': 'qr-token',
         'activo': true,
         'createdAt': '2026-11-05T12:00:00.000Z',
       });

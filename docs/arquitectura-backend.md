@@ -90,7 +90,7 @@ model Equipo {
   nombre     String
   descripcion String?
   ubicacion  String              // laboratorio, salón, fila (HU-ST-03)
-  qrToken    String   @unique   // payload del QR único (HU-AD-06)
+  qrToken    String   @unique   // payload del QR único (HU-AD-06); nunca sale en JSON
   activo     Boolean  @default(true)
   usos       Uso[]
   incidencias Incidencia[]
@@ -131,6 +131,8 @@ model Incidencia {
 
 Base: `/api/v1`. Todas las rutas protegidas envían `Authorization: Bearer <jwt>`.
 
+> **Token del QR (HU-AD-06):** ninguna respuesta JSON incluye `qrToken`, ni de equipos ni anidado en usos o incidencias. Es la prueba de que el alumno está frente a la computadora (`POST /usos` lo pide): el alumno y soporte lo obtienen solo escaneando la etiqueta y el QR del administrador lo dibuja el servidor (`/equipos/:id/qr`, `/equipos/etiquetas`). `tests/test_token_qr_oculto.py` recorre todas las rutas con los tres roles y falla si alguna lo devuelve.
+
 | Método | Ruta | Rol permitido | Historia |
 |---|---|---|---|
 | POST | `/auth/login` | público | HU-AL-01, HU-ST-01, HU-AD-01 |
@@ -138,10 +140,12 @@ Base: `/api/v1`. Todas las rutas protegidas envían `Authorization: Bearer <jwt>
 | GET | `/usuarios` | ADMIN | HU-AD-03, HU-AD-12 |
 | POST | `/usuarios` | ADMIN | HU-AD-02, HU-AD-12 |
 | PATCH | `/usuarios/:id` | ADMIN | HU-AD-03, HU-AD-12 |
-| GET | `/equipos` | autenticado | HU-AD-05 |
+| GET | `/equipos` | ADMIN | HU-AD-05 (alumno y soporte obtienen el equipo escaneando, con `/equipos/qr/:qrToken`) |
+| GET | `/equipos/:id` | ADMIN | HU-AD-05, HU-AD-06 |
 | POST | `/equipos` | ADMIN | HU-AD-04 |
 | PATCH | `/equipos/:id` | ADMIN | HU-AD-05 |
-| GET | `/equipos/:id/qr` | ADMIN | HU-AD-06 (devuelve PNG/SVG del QR) |
+| GET | `/equipos/:id/qr` | ADMIN | HU-AD-06 (devuelve PNG/SVG/PDF del QR) |
+| POST | `/equipos/:id/regenerar-qr` | ADMIN | HU-AD-06 (invalida el QR anterior; responde el equipo sin el token) |
 | GET | `/equipos/qr/:qrToken` | autenticado | HU-AL-02, HU-ST-03 (resuelve el QR escaneado) |
 | POST | `/usos` | ALUMNO | HU-AL-03 (body: `qrToken`) |
 | PATCH | `/usos/:id/finalizar` | ALUMNO | HU-AL-04 |

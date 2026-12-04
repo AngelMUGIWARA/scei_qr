@@ -22,7 +22,6 @@ void main() {
       'nombre': 'LAB-PC-001',
       'descripcion': 'Dell OptiPlex',
       'ubicacion': 'Fila A, Mesa 3',
-      'qrToken': 'qr-token',
       'activo': true,
       'createdAt': '2026-11-05T12:00:00.000Z',
     },

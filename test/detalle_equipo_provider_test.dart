@@ -19,7 +19,6 @@ class FakeEquiposRepository implements EquiposRepository {
   Object? errorRegenerar;
   int imagenesQr = 0;
   int regeneraciones = 0;
-  String? ultimoTokenGenerado;
 
   @override
   Future<Equipo> obtenerEquipoPorId(int id) async {
@@ -52,9 +51,8 @@ class FakeEquiposRepository implements EquiposRepository {
   Future<Equipo> regenerarQr(int id) async {
     regeneraciones++;
     if (errorRegenerar != null) throw errorRegenerar!;
-    final actual = equipo!;
-    ultimoTokenGenerado = 'qr-token-${regeneraciones + 1}';
-    equipo = actual.copyWith(qrToken: ultimoTokenGenerado);
+    // HU-AD-06: la respuesta no trae el token; el QR nuevo se ve en la imagen.
+    equipo = equipo!.copyWith(descripcion: 'regenerado $regeneraciones');
     return equipo!;
   }
 
@@ -88,7 +86,6 @@ const equipo = Equipo(
   descripcion: 'Dell OptiPlex',
   ubicacion: 'Fila A',
   activo: true,
-  qrToken: 'qr-token-1',
 );
 
 DetalleEquipoProvider construirProvider(FakeEquiposRepository repo) {
@@ -165,7 +162,7 @@ void main() {
 
         expect(ok, isTrue);
         expect(repo.regeneraciones, 1);
-        expect(provider.equipo!.qrToken, 'qr-token-2');
+        expect(provider.equipo!.descripcion, 'regenerado 1');
         // CA: se informa que el anterior dejó de ser válido.
         expect(provider.qrInvalidado, isTrue);
         // El PNG mostrado corresponde al QR nuevo (se recargó).
@@ -205,7 +202,8 @@ void main() {
         'No tienes permisos para realizar esta acción.',
       );
       expect(provider.qrInvalidado, isFalse);
-      expect(provider.equipo!.qrToken, 'qr-token-1');
+      expect(provider.equipo!.descripcion, isNot('regenerado 1'));
+      expect(repo.imagenesQr, 1);
       expect(provider.regenerando, isFalse);
     });
 

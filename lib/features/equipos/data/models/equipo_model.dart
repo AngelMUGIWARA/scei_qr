@@ -9,7 +9,6 @@ class EquipoModel {
     this.nombre,
     this.descripcion,
     this.fechaAlta,
-    this.qrToken,
     this.laboratorio,
   });
 
@@ -20,9 +19,6 @@ class EquipoModel {
   final String? descripcion;
   final bool activo;
   final DateTime? fechaAlta;
-
-  /// Payload del QR (HU-AD-06). Backend: `qrToken` en `equipment_public`.
-  final String? qrToken;
 
   /// Laboratorio del equipo (HU-AD-07: etiquetas por lote).
   final String? laboratorio;
@@ -40,7 +36,6 @@ class EquipoModel {
     }
 
     final rawNombre = json['nombre'];
-    final rawQrToken = json['qrToken'];
     final rawLaboratorio = json['laboratorio'];
     return EquipoModel(
       id: rawId.toInt(),
@@ -52,9 +47,6 @@ class EquipoModel {
       // el equipo queda con estado Activo" depende de que el servidor lo envíe.
       activo: json['activo'] as bool,
       fechaAlta: _fecha(json['createdAt']),
-      qrToken: rawQrToken is String && rawQrToken.isNotEmpty
-          ? rawQrToken
-          : null,
       laboratorio: rawLaboratorio is String && rawLaboratorio.trim().isNotEmpty
           ? rawLaboratorio.trim()
           : null,
@@ -69,7 +61,6 @@ class EquipoModel {
     descripcion: descripcion,
     activo: activo,
     fechaAlta: fechaAlta,
-    qrToken: qrToken,
     laboratorio: laboratorio,
   );
 

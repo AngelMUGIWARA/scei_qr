@@ -20,7 +20,6 @@ const Equipo equipoDePrueba = Equipo(
   nombre: 'PC de la fila A',
   ubicacion: 'Fila A, Mesa 3',
   activo: true,
-  qrToken: 'qr-token',
 );
 
 /// Incidencia de ejemplo tal como la devuelve `POST /incidencias`.

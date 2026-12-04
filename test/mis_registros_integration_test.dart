@@ -51,7 +51,6 @@ Map<String, dynamic> _uso(
       'descripcion': null,
       'ubicacion': 'Fila A',
       'laboratorio': laboratorio,
-      'qrToken': 'qr',
       'activo': true,
       'createdAt': '2026-11-05T12:00:00.000Z',
     },

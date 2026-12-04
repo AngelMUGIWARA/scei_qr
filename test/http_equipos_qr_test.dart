@@ -17,13 +17,13 @@ void main() {
     'YPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   );
 
-  Map<String, dynamic> cuerpoEquipo({String qrToken = 'qr-token-nuevo'}) => {
+  // HU-AD-06: la API ya no devuelve el token del QR.
+  Map<String, dynamic> cuerpoEquipo() => {
     'id': 12,
     'codigo': 'LAB-PC-001',
     'nombre': 'LAB-PC-001',
     'descripcion': 'Dell OptiPlex 3080',
     'ubicacion': 'Fila A, Mesa 3',
-    'qrToken': qrToken,
     'activo': true,
     'createdAt': '2026-11-05T12:00:00.000Z',
   };
@@ -36,23 +36,25 @@ void main() {
     );
   }
 
-  group('EquipoModel — HU-AD-06 (qrToken)', () {
-    test('mapea qrToken al dominio', () {
+  group('EquipoModel — HU-AD-06 (sin token del QR)', () {
+    test('lee el equipo sin qrToken', () {
       final model = EquipoModel.fromJson(cuerpoEquipo());
 
-      expect(model.qrToken, 'qr-token-nuevo');
-      expect(model.toEntity().qrToken, 'qr-token-nuevo');
+      expect(model.id, 12);
+      expect(model.toEntity().identificador, 'LAB-PC-001');
     });
 
-    test('tolera respuestas sin qrToken (lo deja nulo)', () {
-      final json = cuerpoEquipo()..remove('qrToken');
+    test('ignora un qrToken si un servidor viejo lo envía', () {
+      final json = cuerpoEquipo()..['qrToken'] = 'qr-viejo';
 
-      expect(EquipoModel.fromJson(json).qrToken, isNull);
+      final equipo = EquipoModel.fromJson(json).toEntity();
+
+      expect(equipo.identificador, 'LAB-PC-001');
     });
   });
 
   group('HttpEquiposDataSource.regenerarQr', () {
-    test('POST /equipos/{id}/regenerar-qr devuelve el token nuevo', () async {
+    test('POST /equipos/{id}/regenerar-qr devuelve el equipo', () async {
       final client = MockClient((request) async {
         expect(request.method, 'POST');
         expect(
@@ -63,14 +65,14 @@ void main() {
         // CA: la regeneración no envía datos; el token lo decide el servidor.
         expect(request.body, isEmpty);
         return http.Response(
-          jsonEncode(cuerpoEquipo(qrToken: 'qr-token-v2')),
+          jsonEncode(cuerpoEquipo()),
           201,
         );
       });
 
       final model = await datasource(client).regenerarQr(12);
 
-      expect(model.qrToken, 'qr-token-v2');
+      expect(model.id, 12);
       expect(model.identificador, 'LAB-PC-001');
     });
 
@@ -237,7 +239,7 @@ void main() {
         );
         expect(request.headers['Authorization'], 'Bearer jwt-admin');
         return http.Response(
-          jsonEncode(cuerpoEquipo(qrToken: 'qr-token-valido')),
+          jsonEncode(cuerpoEquipo()),
           200,
         );
       });
@@ -245,7 +247,6 @@ void main() {
       final model = await datasource(client).resolverQr('qr-token-valido');
 
       expect(model.id, 12);
-      expect(model.qrToken, 'qr-token-valido');
       expect(model.identificador, 'LAB-PC-001');
     });
 
@@ -257,13 +258,13 @@ void main() {
           '$baseUrl/equipos/qr/abc%2F123%3F%23test',
         );
         return http.Response(
-          jsonEncode(cuerpoEquipo(qrToken: 'abc/123?#test')),
+          jsonEncode(cuerpoEquipo()),
           200,
         );
       });
 
       final model = await datasource(client).resolverQr('abc/123?#test');
-      expect(model.qrToken, 'abc/123?#test');
+      expect(model.id, 12);
     });
 
     test('token vacío o con espacios lanza NotFoundException sin llamar a la red', () async {
