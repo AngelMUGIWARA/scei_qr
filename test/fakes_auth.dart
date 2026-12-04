@@ -1,7 +1,7 @@
 // Fakes compartidos de las pruebas de autenticación (HU-AL-01).
 // Este archivo no termina en _test.dart: no se ejecuta como prueba.
 
-
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:scei_qr/core/errors/app_exception.dart';
@@ -33,20 +33,12 @@ Sesion sesionDePrueba({
 }
 
 /// JWT sintético para las pruebas.
-String jwtDePrueba({
-  required DateTime expira,
-  Map<String, dynamic>? claims,
-}) {
+String jwtDePrueba({required DateTime expira, Map<String, dynamic>? claims}) {
   String parte(Object json) =>
       base64Url.encode(utf8.encode(jsonEncode(json))).replaceAll('=', '');
 
   return '${parte({'alg': 'HS256', 'typ': 'JWT'})}'
-      '.${parte({
-    'sub': 1,
-    'username': 'alumno1',
-    ...?claims,
-    'exp': expira.toUtc().millisecondsSinceEpoch ~/ 1000,
-  })}'
+      '.${parte({'sub': 1, 'username': 'alumno1', ...?claims, 'exp': expira.toUtc().millisecondsSinceEpoch ~/ 1000})}'
       '.firma';
 }
 
@@ -67,6 +59,9 @@ class FakeAuthRepository implements AuthRepository {
   int loginLlamadas = 0;
   int restoreLlamadas = 0;
   int cerrarSesionLlamadas = 0;
+
+  /// HU-GEN-02: si cada cierre pidió avisar al servidor.
+  final List<bool> avisosServidor = [];
   String? ultimoUsername;
   String? ultimoPassword;
 
@@ -89,8 +84,9 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> cerrarSesion() async {
+  Future<void> cerrarSesion({bool avisarServidor = true}) async {
     cerrarSesionLlamadas++;
+    avisosServidor.add(avisarServidor);
     if (falloAlCerrar) throw Exception('almacenamiento no disponible');
   }
 }
@@ -114,6 +110,19 @@ class FakeRemoteDataSource implements AuthRemoteDataSource {
     if (error != null) throw error!;
     return respuesta!;
   }
+
+  /// HU-GEN-02: tokens avisados al servidor, en orden, y el fallo a simular.
+  final List<String> cierres = [];
+  Object? errorCierre;
+  Completer<void>? esperaCierre;
+
+  @override
+  Future<void> logout(String token) async {
+    cierres.add(token);
+    await esperaCierre?.future;
+    final fallo = errorCierre;
+    if (fallo != null) throw fallo;
+  }
 }
 
 /// Almacenamiento en memoria: simula sesión unificada y claves legacy.
@@ -132,10 +141,7 @@ class FakeStorage extends SecureStorageService {
     saveCount++;
     this.token = token;
     this.userJson = userJson;
-    sessionJson = jsonEncode({
-      'token': token,
-      'user': userJson,
-    });
+    sessionJson = jsonEncode({'token': token, 'user': userJson});
   }
 
   @override
@@ -153,6 +159,16 @@ class FakeStorage extends SecureStorageService {
     userJson = null;
   }
 
+  /// HU-GEN-02: cierres de sesión pendientes de avisar.
+  List<String> cierresPendientes = [];
+
+  @override
+  Future<List<String>> leerCierresPendientes() async => [...cierresPendientes];
+
+  @override
+  Future<void> guardarCierresPendientes(List<String> tokens) async =>
+      cierresPendientes = [...tokens];
+
   @override
   Future<void> clear() async {
     sessionJson = null;
@@ -168,10 +184,9 @@ AuthResponseModel respuestaLogin({
   String? accessToken,
   int expiresIn = 28800,
 }) {
-  final token = accessToken ??
-      jwtDePrueba(
-        expira: DateTime.now().add(Duration(seconds: expiresIn)),
-      );
+  final token =
+      accessToken ??
+      jwtDePrueba(expira: DateTime.now().add(Duration(seconds: expiresIn)));
 
   return AuthResponseModel(
     accessToken: token,

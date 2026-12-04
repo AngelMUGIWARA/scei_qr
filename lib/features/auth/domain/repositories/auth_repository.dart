@@ -18,5 +18,9 @@ abstract class AuthRepository {
   Future<Sesion?> restoreSession();
 
   /// Elimina la sesión persistida en el dispositivo (HU-GEN-02).
-  Future<void> cerrarSesion();
+  ///
+  /// Con [avisarServidor] pide antes al servidor que invalide el token; si no
+  /// hay conexión, el aviso queda pendiente y se reintenta después. La sesión
+  /// local se borra siempre.
+  Future<void> cerrarSesion({bool avisarServidor = true});
 }

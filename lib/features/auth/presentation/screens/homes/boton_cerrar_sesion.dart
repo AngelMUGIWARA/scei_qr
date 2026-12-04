@@ -5,7 +5,8 @@ import '../../providers/auth_provider.dart';
 
 /// Opción "Cerrar sesión" compartida por los tres homes (HU-GEN-02).
 ///
-/// Al pulsarla borra el token persistido y pone la sesión en `null`.
+/// Pide confirmación; al aceptar, avisa al servidor (el token deja de servir),
+/// borra el token persistido y pone la sesión en `null`.
 /// La navegación de vuelta al login **no** vive aquí: la centraliza
 /// [HomeScreen], que observa el `AuthProvider` y limpia la pila de rutas
 /// (`pushNamedAndRemoveUntil('/login')`), cumpliendo el CA de no poder volver
@@ -19,7 +20,35 @@ class BotonCerrarSesion extends StatelessWidget {
       key: const Key('logout_button'),
       icon: const Icon(Icons.logout),
       tooltip: 'Cerrar sesión',
-      onPressed: () => context.read<AuthProvider>().cerrarSesion(),
+      onPressed: () => confirmarCierre(context),
     );
+  }
+
+  /// Diálogo "¿Cerrar sesión?" para evitar cierres por un toque accidental.
+  static Future<void> confirmarCierre(BuildContext context) async {
+    final auth = context.read<AuthProvider>();
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const Key('confirmar_cierre'),
+        title: const Text('¿Cerrar sesión?'),
+        content: const Text(
+          'Tendrás que iniciar sesión de nuevo para usar la aplicación.',
+        ),
+        actions: [
+          TextButton(
+            key: const Key('confirmar_cierre_cancelar'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            key: const Key('confirmar_cierre_aceptar'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Cerrar sesión'),
+          ),
+        ],
+      ),
+    );
+    if (confirmado ?? false) await auth.cerrarSesion();
   }
 }

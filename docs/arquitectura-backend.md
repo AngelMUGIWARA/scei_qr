@@ -134,7 +134,7 @@ Base: `/api/v1`. Todas las rutas protegidas envían `Authorization: Bearer <jwt>
 | Método | Ruta | Rol permitido | Historia |
 |---|---|---|---|
 | POST | `/auth/login` | público | HU-AL-01, HU-ST-01, HU-AD-01 |
-| POST | `/auth/logout` | autenticado | HU-GEN-02 (también quita el token de notificaciones: ese teléfono deja de recibir avisos de la cuenta) |
+| POST | `/auth/logout` | autenticado | HU-GEN-02 (incrementa `sesionVersion` del usuario: todos los tokens emitidos antes dejan de servir, en cualquier teléfono; también quita el token de notificaciones) |
 | GET | `/usuarios` | ADMIN | HU-AD-03, HU-AD-12 |
 | POST | `/usuarios` | ADMIN | HU-AD-02, HU-AD-12 |
 | PATCH | `/usuarios/:id` | ADMIN | HU-AD-03, HU-AD-12 |
@@ -171,7 +171,7 @@ Base: `/api/v1`. Todas las rutas protegidas envían `Authorization: Bearer <jwt>
 ### Reglas de negocio clave
 
 1. **Login**: credenciales inválidas o cuenta inactiva → error **genérico** `401 "Usuario o contraseña incorrectos"` (no revelar cuál falló, CA de HU-AL-01).
-2. **Token JWT**: payload `{ sub, username, role }`, expiración 8h. El cliente valida `exp` con `jwt_decoder`.
+2. **Token JWT**: payload `{ sub, username, role, ver }`, expiración 8h. El cliente valida `exp` con `jwt_decoder`. `ver` es la `sesionVersion` del usuario al iniciar sesión; si no coincide con la actual (cerró sesión), el servidor responde 401 (HU-GEN-02).
 3. **Transiciones de incidencia**: solo `PENDIENTE → EN_ATENCION → RESUELTA`; un `PATCH` fuera de orden devuelve `409 Conflict`.
 4. **Tomar incidencia**: debe fallar si alguien más ya la tomó (condición transaccional en Prisma).
 5. **Uso de equipo**: solo un `Uso` ACTIVO por alumno a la vez; escanear otro QR con uso activo → `409`.

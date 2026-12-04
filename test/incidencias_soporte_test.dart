@@ -616,6 +616,9 @@ void main() {
       await montar(tester, FakeIncidenciasRepository(), const HomeScreen());
       await tester.tap(find.byKey(const Key('logout_button')));
       await tester.pumpAndSettle();
+      // HU-GEN-02: primero confirma.
+      await tester.tap(find.byKey(const Key('confirmar_cierre_aceptar')));
+      await tester.pumpAndSettle();
       expect(find.text('pantalla de login'), findsOneWidget);
     });
 

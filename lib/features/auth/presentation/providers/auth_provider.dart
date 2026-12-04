@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/errors/app_exception.dart';
@@ -8,6 +10,17 @@ import '../../domain/usecases/cerrar_sesion_usecase.dart';
 
 /// Estados de la sesión (arquitectura-login-sesion §2, patrón Provider).
 enum AuthStatus { initial, loading, authenticated, unauthenticated, error }
+
+/// HU-GEN-02: por qué se cerró la sesión. Salvo [usuario], el login lo explica.
+enum MotivoCierre {
+  usuario(null),
+  inactividad('Tu sesión se cerró por inactividad. Inicia sesión de nuevo.'),
+  expirada('Tu sesión expiró. Inicia sesión de nuevo.');
+
+  const MotivoCierre(this.aviso);
+
+  final String? aviso;
+}
 
 /// Estado global de autenticación (HU-AL-01 / HU-ST-01 / HU-AD-01).
 ///
@@ -25,18 +38,22 @@ class AuthProvider extends ChangeNotifier {
   final RestoreSessionUseCase restoreSessionUseCase;
   final CerrarSesionUseCase cerrarSesionUseCase;
 
-  /// HU-AL-09 y HU-ST-08: se llama con la sesión que se va a cerrar, mientras
-  /// su token todavía sirve (por ejemplo, para que el teléfono deje de recibir
-  /// notificaciones). Si falla, la sesión se cierra igual.
-  Future<void> Function(Sesion sesion)? antesDeCerrar;
-
   AuthStatus _status = AuthStatus.initial;
   Sesion? _session;
   String? _errorMessage;
+  String? _avisoCierre;
+  bool _cerrando = false;
+  bool _restaurada = false;
 
   AuthStatus get status => _status;
   Sesion? get session => _session;
   String? get errorMessage => _errorMessage;
+
+  /// HU-GEN-02: por qué se cerró la sesión sin que el usuario lo pidiera.
+  String? get avisoCierre => _avisoCierre;
+
+  /// HU-GEN-02: la sesión actual se recuperó al abrir la app (no hubo login).
+  bool get sesionRestaurada => _restaurada;
 
   bool get isAuthenticated => _status == AuthStatus.authenticated;
   bool get isLoading => _status == AuthStatus.loading;
@@ -48,6 +65,7 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     _session = await restoreSessionUseCase();
+    _restaurada = _session != null;
 
     _status = _session != null
         ? AuthStatus.authenticated
@@ -61,10 +79,12 @@ class AuthProvider extends ChangeNotifier {
   Future<bool> login(String username, String password) async {
     _status = AuthStatus.loading;
     _errorMessage = null;
+    _avisoCierre = null;
     notifyListeners();
 
     try {
       _session = await loginUseCase(username, password);
+      _restaurada = false;
       _status = AuthStatus.authenticated;
       notifyListeners();
       return true;
@@ -96,18 +116,37 @@ class AuthProvider extends ChangeNotifier {
   /// Borra el token persistido y deja la sesión en `null`; la UI observa el
   /// cambio y las rutas protegidas dejan de ser accesibles (no se puede volver
   /// con el botón "atrás" porque se limpia la pila de navegación).
-  Future<void> cerrarSesion() async {
+  ///
+  /// Con [MotivoCierre.expirada] no se avisa al servidor: el token ya no
+  /// sirve. Si ya se está cerrando, no se repite.
+  Future<void> cerrarSesion({
+    MotivoCierre motivo = MotivoCierre.usuario,
+  }) async {
     final sesion = _session;
-    final previo = antesDeCerrar;
-    if (sesion != null && previo != null) {
-      try {
-        await previo(sesion);
-      } catch (_) {
-        // No impide cerrar la sesión.
-      }
-    }
+    if (_cerrando || sesion == null && motivo != MotivoCierre.usuario) return;
+    _cerrando = true;
     try {
-      await cerrarSesionUseCase();
+      await _cerrar(motivo);
+    } finally {
+      _cerrando = false;
+    }
+  }
+
+  /// HU-GEN-02: el servidor rechazó [token] (vencido o revocado). Solo cierra
+  /// si es el de la sesión actual: una respuesta tardía de una sesión anterior
+  /// no cierra la nueva.
+  void sesionNoAutorizada(String token) {
+    if (_session?.token != token) return;
+    unawaited(cerrarSesion(motivo: MotivoCierre.expirada));
+  }
+
+  Future<void> _cerrar(MotivoCierre motivo) async {
+    // El servidor invalida el token y deja de enviar notificaciones a este
+    // teléfono (HU-GEN-02, HU-AL-09 y HU-ST-08).
+    try {
+      await cerrarSesionUseCase(
+        avisarServidor: motivo != MotivoCierre.expirada,
+      );
     } catch (_) {
       // El almacenamiento seguro puede no estar disponible: aun así se cierra
       // la sesión en memoria para no dejar la app en un estado intermedio.
@@ -116,6 +155,7 @@ class AuthProvider extends ChangeNotifier {
     _session = null;
     _status = AuthStatus.unauthenticated;
     _errorMessage = null;
+    _avisoCierre = motivo.aviso;
     notifyListeners();
   }
 }

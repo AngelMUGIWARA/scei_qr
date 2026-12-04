@@ -149,6 +149,19 @@ class _LoginScreenState extends State<LoginScreen> {
                     validator: _validatePassword,
                     onChanged: (_) => provider.clearError(),
                   ),
+                  // HU-GEN-02: por qué se cerró la sesión (inactividad o
+                  // token vencido o revocado).
+                  if (provider.avisoCierre case final aviso?) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      aviso,
+                      key: const Key('login_aviso_cierre'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ],
                   if (provider.status == AuthStatus.error &&
                       provider.errorMessage != null) ...[
                     const SizedBox(height: 16),

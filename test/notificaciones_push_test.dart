@@ -62,23 +62,13 @@ class _Push implements PushService {
 
 class _Notificaciones implements NotificacionesRepository {
   final List<String> registrados = [];
-  int quitados = 0;
   Object? error;
-  Completer<void>? esperaQuitar;
 
   @override
   Future<void> registrar(String tokenTelefono) async {
     final fallo = error;
     if (fallo != null) throw fallo;
     registrados.add(tokenTelefono);
-  }
-
-  @override
-  Future<void> quitar() async {
-    quitados++;
-    await esperaQuitar?.future;
-    final fallo = error;
-    if (fallo != null) throw fallo;
   }
 }
 
@@ -215,12 +205,6 @@ void main() {
       expect(jsonDecode(pedido.body), {'token': 'tel-1'});
     });
 
-    test('lo quita', () async {
-      await repo(http.Response('', 204)).quitar();
-      expect(pedido.method, 'DELETE');
-      expect(pedido.url.toString(), '$_base/notificaciones/token');
-    });
-
     Future<Object?> fallo(http.Response r, {String? token = 'jwt'}) => repo(
       r,
       token: token,
@@ -246,39 +230,12 @@ void main() {
         client: MockClient((_) async => throw http.ClientException('x')),
       );
       expect(
-        await red.quitar().then<Object?>((_) => null, onError: (Object e) => e),
+        await red
+            .registrar('t')
+            .then<Object?>((_) => null, onError: (Object e) => e),
         isA<NetworkException>(),
       );
-      expect(
-        await repo(http.Response('', 200))
-            .quitar()
-            .then<Object?>((_) => null, onError: (Object e) => e),
-        isA<ServerException>(),
-      );
     });
-  });
-
-  group('AuthProvider.antesDeCerrar', () {
-    test(
-      'recibe la sesión antes de cerrarla; si falla, se cierra igual',
-      () async {
-        final sesiones = _sesiones();
-        final auth = _auth(sesiones);
-        await auth.login('alumno', 'Password123!');
-        final vistas = <(int, int)>[];
-        auth.antesDeCerrar = (sesion) async {
-          vistas.add((sesion.usuarioId, sesiones.cerrarSesionLlamadas));
-          throw StateError('sin red');
-        };
-        await auth.cerrarSesion();
-        expect(vistas, [(1, 0)]);
-        expect(auth.session, isNull);
-        expect(sesiones.cerrarSesionLlamadas, 1);
-        // Sin sesión no se llama.
-        await auth.cerrarSesion();
-        expect(vistas, hasLength(1));
-      },
-    );
   });
 
   group('CoordinadorPush', () {
@@ -355,10 +312,6 @@ void main() {
       await auth.login('admin', 'Password123!');
       await tester.pumpAndSettle();
       expect(notificaciones.registrados, ['tel-1']);
-      expect(notificaciones.quitados, 1);
-      // Cerrar la sesión del administrador no toca el token.
-      await auth.cerrarSesion();
-      expect(notificaciones.quitados, 1);
     });
 
     testWidgets('cambiar de cuenta registra para la nueva', (tester) async {
@@ -405,31 +358,6 @@ void main() {
       push.renovadoCtl.add('tel-3');
       await tester.pumpAndSettle();
       expect(notificaciones.registrados, isNot(contains('tel-3')));
-    });
-
-    testWidgets('cerrar sesión quita el token aunque no haya red', (
-      tester,
-    ) async {
-      await montar(tester, usuario: 'alumno');
-      notificaciones.error = const NetworkException();
-      await auth.cerrarSesion();
-      expect(notificaciones.quitados, 1);
-      expect(auth.session, isNull);
-    });
-
-    testWidgets('si quitar tarda, la sesión se cierra a los 5 s', (
-      tester,
-    ) async {
-      expect(CoordinadorPush.esperaQuitar, const Duration(seconds: 5));
-      await montar(tester, usuario: 'alumno');
-      notificaciones.esperaQuitar = Completer<void>();
-      var cerrada = false;
-      unawaited(auth.cerrarSesion().then((_) => cerrada = true));
-      await tester.pump(const Duration(seconds: 4));
-      expect(cerrada, isFalse);
-      await tester.pump(const Duration(seconds: 2));
-      expect(cerrada, isTrue);
-      expect(auth.session, isNull);
     });
 
     testWidgets('al tocarla el alumno ve el detalle de su reporte', (
@@ -532,7 +460,6 @@ void main() {
       await montar(tester, usuario: 'alumno');
       expect(push.abiertosCtl.hasListener, isTrue);
       coordinador.dispose();
-      expect(auth.antesDeCerrar, isNull);
       expect(push.abiertosCtl.hasListener, isFalse);
       expect(push.recibidosCtl.hasListener, isFalse);
       expect(push.renovadoCtl.hasListener, isFalse);

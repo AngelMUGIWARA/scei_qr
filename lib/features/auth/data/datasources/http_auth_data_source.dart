@@ -49,6 +49,28 @@ class HttpAuthDataSource implements AuthRemoteDataSource {
     }
   }
 
+  @override
+  Future<void> logout(String token) async {
+    final normalizedBaseUrl = baseUrl.replaceFirst(RegExp(r'/+$'), '');
+    final uri = Uri.parse('$normalizedBaseUrl/auth/logout');
+
+    final http.Response response;
+    try {
+      response = await _client
+          .post(uri, headers: {'Authorization': 'Bearer $token'})
+          .timeout(AppConfig.requestTimeout);
+    } catch (_) {
+      throw const NetworkException();
+    }
+    // 401: el token ya no servía (vencido o revocado); no hay nada que avisar.
+    if (response.statusCode == 200 ||
+        response.statusCode == 204 ||
+        response.statusCode == 401) {
+      return;
+    }
+    throw const ServerException();
+  }
+
   AuthResponseModel _mapResponse(http.Response response) {
     // 401 (credenciales inválidas / cuenta inactiva) y 400 (DTO inválido)
     // comparten el mismo mensaje genérico: no revelar cuál falló.

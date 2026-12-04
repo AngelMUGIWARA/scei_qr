@@ -29,7 +29,6 @@ class CoordinadorPush {
   });
 
   static const otraCuenta = 'Esta notificación es para otra cuenta.';
-  static const esperaQuitar = Duration(seconds: 5);
 
   final PushService push;
   final NotificacionesRepository notificaciones;
@@ -43,7 +42,6 @@ class CoordinadorPush {
   AvisoPush? _pendiente;
 
   Future<void> iniciar() async {
-    auth.antesDeCerrar = _antesDeCerrar;
     auth.addListener(_alCambiarSesion);
     _suscripciones
       ..add(push.abiertos.listen(_abrir))
@@ -56,7 +54,6 @@ class CoordinadorPush {
 
   void dispose() {
     auth.removeListener(_alCambiarSesion);
-    if (auth.antesDeCerrar == _antesDeCerrar) auth.antesDeCerrar = null;
     for (final s in _suscripciones) {
       s.cancel();
     }
@@ -98,16 +95,6 @@ class CoordinadorPush {
 
   void _renovado(String token) {
     if (_recibe(auth.session)) unawaited(_registrar(token: token));
-  }
-
-  Future<void> _antesDeCerrar(Sesion sesion) async {
-    _registradoPara = null;
-    if (!_recibe(sesion)) return;
-    try {
-      await notificaciones.quitar().timeout(esperaQuitar);
-    } catch (_) {
-      // La sesión se cierra igual.
-    }
   }
 
   void _abrir(AvisoPush aviso) {

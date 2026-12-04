@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:jwt_decoder/jwt_decoder.dart';
@@ -14,18 +15,24 @@ import '../datasources/auth_remote_data_source.dart';
 /// único punto de verdad de la sesión. La serialización de [Sesion] vive
 /// aquí porque la capa de datos es la dueña del formato persistido.
 class AuthRepositoryImpl implements AuthRepository {
-  const AuthRepositoryImpl({
-    required this.remote,
-    required this.storage,
-  });
+  const AuthRepositoryImpl({required this.remote, required this.storage});
 
   final AuthRemoteDataSource remote;
   final SecureStorageService storage;
 
+  /// HU-GEN-02: lo más que se espera al servidor al cerrar sesión.
+  static const esperaServidor = Duration(seconds: 5);
+
   @override
   Future<Sesion> login(String username, String password) async {
+    // HU-GEN-02: primero se invalidan las sesiones cerradas sin conexión; si
+    // se hiciera después, invalidaría también la sesión nueva de esa cuenta.
+    await reintentarCierresPendientes();
     final response = await remote.login(username, password);
     final sesion = response.toSession();
+    // Lo que siga pendiente de esta cuenta ya no se puede avisar sin cerrar
+    // también la sesión nueva.
+    await _olvidarCierresDe(sesion.usuarioId);
 
     await storage.saveSession(
       token: sesion.token,
@@ -37,6 +44,8 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<Sesion?> restoreSession() async {
+    // HU-GEN-02: al abrir la app se reintentan los cierres sin conexión.
+    unawaited(reintentarCierresPendientes());
     // Intentar leer sesión unificada primero
     final sessionJson = await storage.readSessionJson();
     if (sessionJson != null) {
@@ -109,9 +118,76 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<void> cerrarSesion() async {
+  Future<void> cerrarSesion({bool avisarServidor = true}) async {
+    if (avisarServidor) {
+      String? token;
+      try {
+        token = await storage.readAccessToken();
+      } catch (_) {
+        token = null;
+      }
+      if (token != null) await _avisarCierre(token);
+    }
     // HU-GEN-02: elimina el token y los datos de sesión del dispositivo.
     await storage.clear();
+  }
+
+  /// HU-GEN-02: avisa al servidor los cierres que no se pudieron avisar. Los
+  /// tokens ya vencidos se descartan: el servidor ya no los acepta.
+  Future<void> reintentarCierresPendientes() async {
+    try {
+      final pendientes = await storage.leerCierresPendientes();
+      if (pendientes.isEmpty) return;
+      final quedan = <String>[];
+      for (final token in pendientes) {
+        if (!_tokenVigente(token)) continue;
+        try {
+          await remote.logout(token).timeout(esperaServidor);
+        } catch (_) {
+          quedan.add(token);
+        }
+      }
+      await storage.guardarCierresPendientes(quedan);
+    } catch (_) {
+      // Se reintenta la próxima vez.
+    }
+  }
+
+  Future<void> _avisarCierre(String token) async {
+    try {
+      await remote.logout(token).timeout(esperaServidor);
+    } catch (_) {
+      // Sin conexión: se avisa después.
+      try {
+        final pendientes = await storage.leerCierresPendientes();
+        await storage.guardarCierresPendientes([
+          ...pendientes.where((t) => t != token),
+          token,
+        ]);
+      } catch (_) {
+        // El almacenamiento falló; el token muere solo al vencer.
+      }
+    }
+  }
+
+  Future<void> _olvidarCierresDe(int usuarioId) async {
+    try {
+      final pendientes = await storage.leerCierresPendientes();
+      final quedan = pendientes.where((t) => _sub(t) != usuarioId).toList();
+      if (quedan.length != pendientes.length) {
+        await storage.guardarCierresPendientes(quedan);
+      }
+    } catch (_) {
+      // No impide iniciar sesión.
+    }
+  }
+
+  static int? _sub(String token) {
+    try {
+      return int.tryParse('${JwtDecoder.decode(token)['sub']}');
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<Sesion?> _restoreFromTokenAndUserJson(
