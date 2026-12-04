@@ -10,4 +10,10 @@ abstract class AuthRemoteDataSource {
   /// Lanza [AuthException] ante 400/401, [NetworkException] ante fallo de red
   /// o timeout y [ServerException] ante 5xx/respuesta inválida.
   Future<AuthResponseModel> login(String username, String password);
+
+  /// HU-GEN-02: avisa al servidor que se cierra la sesión de [token], para que
+  /// deje de servir. Termina bien si el servidor lo confirmó o si el token ya
+  /// no servía (401). Lanza `NetworkException` o `ServerException` si no se
+  /// pudo avisar.
+  Future<void> logout(String token);
 }

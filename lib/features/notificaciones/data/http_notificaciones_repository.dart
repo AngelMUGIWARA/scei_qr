@@ -57,14 +57,6 @@ class HttpNotificacionesRepository implements NotificacionesRepository {
     _revisar(response, 201);
   }
 
-  @override
-  Future<void> quitar() async {
-    final response = await _enviar(
-      _client.delete(_uri, headers: await _cabeceras()),
-    );
-    _revisar(response, 204);
-  }
-
   static void _revisar(http.Response response, int esperado) {
     if (response.statusCode == esperado) return;
     switch (response.statusCode) {

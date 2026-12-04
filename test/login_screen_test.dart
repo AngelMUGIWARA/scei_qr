@@ -220,11 +220,24 @@ void main() {
         expect(find.text(textoHome), findsOneWidget);
         expect(find.byKey(const Key('logout_button')), findsOneWidget);
 
+        // Primero pide confirmación; cancelar no cierra.
         await tester.tap(find.byKey(const Key('logout_button')));
         await tester.pumpAndSettle();
+        expect(find.text('¿Cerrar sesión?'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('confirmar_cierre_cancelar')));
+        await tester.pumpAndSettle();
+        expect(repo.cerrarSesionLlamadas, 0);
+        expect(find.byType(HomeScreen), findsOneWidget);
 
-        // CA: se borró la sesión y se volvió al login.
+        await tester.tap(find.byKey(const Key('logout_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('confirmar_cierre_aceptar')));
+        await tester.pumpAndSettle();
+
+        // CA: se avisó al servidor, se borró la sesión y se volvió al login.
         expect(repo.cerrarSesionLlamadas, 1);
+        expect(repo.avisosServidor, [true]);
+        expect(find.byKey(const Key('login_aviso_cierre')), findsNothing);
         expect(find.byType(HomeScreen), findsNothing);
         expect(find.byKey(const Key('login_button')), findsOneWidget);
 

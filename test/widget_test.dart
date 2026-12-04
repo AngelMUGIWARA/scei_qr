@@ -3,7 +3,10 @@
 
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart' show Banner, Key;
+import 'package:flutter/material.dart'
+    show Banner, Key, MaterialPageRoute, Scaffold, Text;
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scei_qr/core/config/ambiente.dart';
 import 'package:scei_qr/dominio/alta_alumno.dart';
@@ -36,6 +39,9 @@ import 'package:scei_qr/features/usos/domain/repositories/historial_uso_reposito
 import 'package:scei_qr/features/usos/domain/repositories/usos_repository.dart';
 import 'package:scei_qr/features/usos/domain/uso_pendiente.dart';
 import 'package:scei_qr/features/usuarios/domain/repositories/usuarios_repository.dart';
+import 'package:scei_qr/core/navegacion_raiz.dart';
+import 'package:scei_qr/core/sesion/cliente_con_sesion.dart';
+import 'package:scei_qr/features/auth/data/local/registro_actividad.dart';
 import 'package:scei_qr/main.dart';
 
 import 'fakes_auth.dart';
@@ -287,6 +293,60 @@ void main() {
     expect(find.text('PC-AJENA'), findsNothing);
   });
 
+  // HU-GEN-02: un 401 (token vencido o revocado) en cualquier pantalla con
+  // sesión cierra la sesión, lleva al login y no se puede volver con "atrás".
+  testWidgets('HU-GEN-02: un 401 lleva al login y no se puede volver', (
+    tester,
+  ) async {
+    final repo = FakeAuthRepository(alRestaurar: () async => sesionDePrueba());
+    final cliente = ClienteConSesion(
+      MockClient((_) async => http.Response('{}', 401)),
+    );
+    await tester.pumpWidget(
+      SceiQrApp(
+        authRepository: repo,
+        usuariosRepository: _FakeUsuariosRepository(),
+        equiposRepository: _FakeEquiposRepository(),
+        alumnosRepository: _FakeAlumnosRepository(),
+        usosRepository: _FakeUsosRepository(),
+        historialUsoRepository: _FakeHistorialUso(),
+        supervisionRepository: _FakeSupervision(),
+        estadisticasRepository: _FakeEstadisticas(),
+        exportacionRepository: _FakeExportacion(),
+        incidenciasRepository: _FakeIncidenciasRepository(),
+        colaUsosPendientes: FakeColaUsosPendientes(),
+        clienteSesion: cliente,
+        registroActividad: _RegistroEnMemoria(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('logout_button')), findsOneWidget);
+
+    // Una pantalla interna encima del inicio.
+    navegadorRaiz.currentState!.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('pantalla interna')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('pantalla interna'), findsOneWidget);
+
+    await cliente.get(
+      Uri.parse('https://api.test/api/v1/usos/mis-registros'),
+      headers: {'Authorization': 'Bearer ${sesionDePrueba().token}'},
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('login_button')), findsOneWidget);
+    expect(
+      find.text('Tu sesión expiró. Inicia sesión de nuevo.'),
+      findsOneWidget,
+    );
+    expect(find.text('pantalla interna'), findsNothing);
+    expect(repo.avisosServidor, [false]);
+    expect(navegadorRaiz.currentState!.canPop(), isFalse);
+  });
+
   // Issue #35: el banner "DEV" solo aparece cuando el ambiente lo pide.
   SceiQrApp app(Ambiente ambiente) => SceiQrApp(
     authRepository: FakeAuthRepository(),
@@ -340,4 +400,14 @@ class _FakeEstadisticas implements EstadisticasRepository {
 class _FakeExportacion implements ExportacionRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+class _RegistroEnMemoria implements RegistroActividad {
+  DateTime? guardada;
+
+  @override
+  Future<DateTime?> leer() async => guardada;
+
+  @override
+  Future<void> guardar(DateTime momento) async => guardada = momento;
 }

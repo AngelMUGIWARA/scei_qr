@@ -1,4 +1,4 @@
-flu# HU-GEN-01: Control de acceso por rol
+# HU-GEN-01: Control de acceso por rol
 
 | Metadato | Detalle |
 | :--- | :--- |

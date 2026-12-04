@@ -13,6 +13,7 @@
 >   el contrato compartido con el guard de HU-GEN-01, en lugar de una `UserSession` nueva.
 > - Usuarios seed reales: `admin`, `soporte`, `alumno1`, `alumno2` → `Password123!`.
 > - Quedan fuera de esta tarea: logout (HU-GEN-02) y la expiración por inactividad.
+>   **Actualización:** ya implementados en HU-GEN-02 (ver la nota de esa historia).
 
 ## 1. Contexto y estado actual
 

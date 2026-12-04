@@ -9,6 +9,7 @@ import 'core/logger_seguro.dart';
 import 'core/navegacion_raiz.dart';
 import 'core/push/firebase_push_service.dart';
 import 'core/push/push_service.dart';
+import 'core/sesion/cliente_con_sesion.dart';
 import 'core/storage/secure_storage_service.dart';
 import 'features/alumnos/data/datasources/http_alumnos_data_source.dart';
 import 'features/alumnos/data/repositories/alumnos_repository_impl.dart';
@@ -20,6 +21,8 @@ import 'features/auth/domain/usecases/cerrar_sesion_usecase.dart';
 import 'features/auth/domain/usecases/login_usecase.dart';
 import 'features/auth/domain/usecases/restore_session_usecase.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
+import 'features/auth/presentation/widgets/vigilante_sesion.dart';
+import 'features/auth/data/local/registro_actividad.dart';
 import 'features/auth/presentation/screens/home_screen.dart';
 import 'features/auth/presentation/screens/login_screen.dart';
 import 'features/auth/presentation/screens/splash_screen.dart';
@@ -80,11 +83,15 @@ Future<void> main() async {
     storage: storage,
   );
 
+  // HU-GEN-02: un solo cliente para las peticiones con sesión; un 401 (token
+  // vencido o revocado) cierra la sesión.
+  final clienteSesion = ClienteConSesion();
+
   final usuariosRepository = UsuariosRepositoryImpl(
     HttpUsuariosDataSource(
       baseUrl: AppConfig.apiBaseUrl,
       tokenProvider: storage.readAccessToken,
-      client: http.Client(),
+      client: clienteSesion,
     ),
   );
 
@@ -93,7 +100,7 @@ Future<void> main() async {
     HttpEquiposDataSource(
       baseUrl: AppConfig.apiBaseUrl,
       tokenProvider: storage.readAccessToken,
-      client: http.Client(),
+      client: clienteSesion,
     ),
   );
 
@@ -102,7 +109,7 @@ Future<void> main() async {
     HttpAlumnosDataSource(
       baseUrl: AppConfig.apiBaseUrl,
       tokenProvider: storage.readAccessToken,
-      client: http.Client(),
+      client: clienteSesion,
     ),
   );
 
@@ -110,7 +117,7 @@ Future<void> main() async {
   final usosDataSource = HttpUsosDataSource(
     baseUrl: AppConfig.apiBaseUrl,
     tokenProvider: storage.readAccessToken,
-    client: http.Client(),
+    client: clienteSesion,
   );
   final usosRepository = UsosRepositoryImpl(usosDataSource);
   final historialUsoRepository = HistorialUsoRepositoryImpl(usosDataSource);
@@ -119,7 +126,7 @@ Future<void> main() async {
   final incidenciasDataSource = HttpIncidenciasDataSource(
     baseUrl: AppConfig.apiBaseUrl,
     tokenProvider: storage.readAccessToken,
-    client: http.Client(),
+    client: clienteSesion,
   );
   final incidenciasRepository = IncidenciasRepositoryImpl(
     incidenciasDataSource,
@@ -131,14 +138,14 @@ Future<void> main() async {
   final exportacionRepository = HttpExportacionRepository(
     baseUrl: AppConfig.apiBaseUrl,
     tokenProvider: storage.readAccessToken,
-    client: http.Client(),
+    client: clienteSesion,
   );
   // HU-AD-10: estadísticas del administrador.
   final estadisticasRepository = EstadisticasRepositoryImpl(
     HttpEstadisticasDataSource(
       baseUrl: AppConfig.apiBaseUrl,
       tokenProvider: storage.readAccessToken,
-      client: http.Client(),
+      client: clienteSesion,
     ),
   );
 
@@ -146,7 +153,7 @@ Future<void> main() async {
   final notificacionesRepository = HttpNotificacionesRepository(
     baseUrl: AppConfig.apiBaseUrl,
     tokenProvider: storage.readAccessToken,
-    client: http.Client(),
+    client: clienteSesion,
   );
 
   // HU-AL-03: cola local para registros sin conexión.
@@ -169,6 +176,7 @@ Future<void> main() async {
       colaUsosPendientes: colaUsosPendientes,
       pushService: pushService,
       notificacionesRepository: notificacionesRepository,
+      clienteSesion: clienteSesion,
     ),
   );
 }
@@ -192,6 +200,8 @@ class SceiQrApp extends StatelessWidget {
     this.pushService = const PushDesactivado(),
     this.notificacionesRepository,
     this.permisoNotificaciones = const PermisoNotificacionesLocal(),
+    this.clienteSesion,
+    this.registroActividad = const RegistroActividadLocal(),
   });
 
   final AuthRepository authRepository;
@@ -215,6 +225,11 @@ class SceiQrApp extends StatelessWidget {
   final NotificacionesRepository? notificacionesRepository;
   final PermisoNotificaciones permisoNotificaciones;
 
+  /// HU-GEN-02: su 401 cierra la sesión; [registroActividad] guarda el último
+  /// uso para el cierre por inactividad.
+  final ClienteConSesion? clienteSesion;
+  final RegistroActividad registroActividad;
+
   @override
   Widget build(BuildContext context) {
     final ambienteApp = ambiente ?? Ambiente.actual;
@@ -234,11 +249,15 @@ class SceiQrApp extends StatelessWidget {
         Provider<CompartirArchivo>.value(value: compartirArchivo),
         Provider<ColaUsosPendientesRepository>.value(value: colaUsosPendientes),
         ChangeNotifierProvider<AuthProvider>(
-          create: (_) => AuthProvider(
-            loginUseCase: LoginUseCase(authRepository),
-            restoreSessionUseCase: RestoreSessionUseCase(authRepository),
-            cerrarSesionUseCase: CerrarSesionUseCase(authRepository),
-          ),
+          create: (_) {
+            final auth = AuthProvider(
+              loginUseCase: LoginUseCase(authRepository),
+              restoreSessionUseCase: RestoreSessionUseCase(authRepository),
+              cerrarSesionUseCase: CerrarSesionUseCase(authRepository),
+            );
+            clienteSesion?.alNoAutorizado = auth.sesionNoAutorizada;
+            return auth;
+          },
         ),
         // HU-AL-03: reenvía los pendientes del alumno con sesión iniciada.
         ChangeNotifierProxyProvider<AuthProvider, SincronizacionUsosProvider>(
@@ -280,17 +299,25 @@ class SceiQrApp extends StatelessWidget {
         navigatorKey: navegadorRaiz,
         scaffoldMessengerKey: mensajesRaiz,
         debugShowCheckedModeBanner: false,
-        // Issue #35: banner "DEV" solo en ambientes con mostrarBanner.
-        builder: ambienteApp.mostrarBanner
-            ? (context, child) => Banner(
-                message: ambienteApp.textoBanner,
-                location: BannerLocation.topEnd,
-                color: ambienteApp.color,
-                textDirection: TextDirection.ltr,
-                layoutDirection: TextDirection.ltr,
-                child: child ?? const SizedBox.shrink(),
-              )
-            : null,
+        builder: (context, child) {
+          final contenido = child ?? const SizedBox.shrink();
+          // HU-GEN-02: inactividad y vencimiento del token.
+          final vigilado = VigilanteSesion(
+            auth: context.read<AuthProvider>(),
+            registro: registroActividad,
+            child: contenido,
+          );
+          // Issue #35: banner "DEV" solo en ambientes con mostrarBanner.
+          if (!ambienteApp.mostrarBanner) return vigilado;
+          return Banner(
+            message: ambienteApp.textoBanner,
+            location: BannerLocation.topEnd,
+            color: ambienteApp.color,
+            textDirection: TextDirection.ltr,
+            layoutDirection: TextDirection.ltr,
+            child: vigilado,
+          );
+        },
         theme: ThemeData(
           colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
           useMaterial3: true,

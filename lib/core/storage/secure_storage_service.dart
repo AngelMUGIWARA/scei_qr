@@ -19,6 +19,10 @@ class SecureStorageService {
   static const String _sessionKey = 'auth_session';
   static const String _tokenKey = 'auth_token';
   static const String _userKey = 'auth_user';
+  static const String _cierresKey = 'auth_cierres_pendientes';
+
+  /// HU-GEN-02: tope de cierres de sesión pendientes que se conservan.
+  static const int maxCierresPendientes = 10;
 
   /// Guarda el token y los datos mínimos de la sesión en una única estructura.
   /// Usa únicamente la clave [auth_session]. Si falla la escritura, se intenta
@@ -93,6 +97,32 @@ class SecureStorageService {
     if (error != null) {
       throw error;
     }
+  }
+
+  /// HU-GEN-02: tokens de sesiones cerradas sin conexión, que aún hay que
+  /// avisar al servidor. No los borra [clear].
+  Future<List<String>> leerCierresPendientes() async {
+    try {
+      final valor = await _storage.read(key: _cierresKey);
+      if (valor == null) return const [];
+      final lista = jsonDecode(valor);
+      if (lista is! List) return const [];
+      return lista.whereType<String>().where((t) => t.isNotEmpty).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Guarda los últimos [maxCierresPendientes]; sin tokens borra la clave.
+  Future<void> guardarCierresPendientes(List<String> tokens) async {
+    if (tokens.isEmpty) {
+      await _storage.delete(key: _cierresKey);
+      return;
+    }
+    final ultimos = tokens.length > maxCierresPendientes
+        ? tokens.sublist(tokens.length - maxCierresPendientes)
+        : tokens;
+    await _storage.write(key: _cierresKey, value: jsonEncode(ultimos));
   }
 
   /// Borra toda la sesión (clave unificada y claves antiguas).
