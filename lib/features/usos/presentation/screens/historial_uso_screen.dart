@@ -17,6 +17,7 @@ import '../../../incidencias/presentation/widgets/vista_consulta.dart';
 import '../../domain/pagina_historial_uso.dart';
 import '../../domain/repositories/historial_uso_repository.dart';
 import '../../domain/usecases/consultar_historial_uso_usecase.dart';
+import '../../domain/usecases/finalizar_uso_admin_usecase.dart';
 import '../providers/historial_uso_provider.dart';
 import '../widgets/uso_activo_card.dart' show formatearDuracion;
 
@@ -46,6 +47,9 @@ class HistorialUsoScreen extends StatelessWidget {
           context.read<HistorialUsoRepository>(),
         ),
         listarEquipos: ListarEquiposUseCase(context.read<EquiposRepository>()),
+        finalizar: FinalizarUsoAdminUseCase(
+          context.read<HistorialUsoRepository>(),
+        ),
       )..cargar(),
       child: Builder(
         builder: (context) {
@@ -395,12 +399,47 @@ class _Tabla extends StatelessWidget {
                 DataCell(Text(_hora(uso.inicio))),
                 DataCell(
                   uso.fin == null
-                      ? Text(
-                          'En curso',
-                          key: ValueKey('historial_uso_en_curso_${uso.id}'),
-                          style: const TextStyle(fontWeight: FontWeight.w600),
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'En curso',
+                              key: ValueKey('historial_uso_en_curso_${uso.id}'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (provider.puedeFinalizar) ...[
+                              const SizedBox(width: 4),
+                              TextButton(
+                                key: ValueKey(
+                                  'historial_uso_finalizar_${uso.id}',
+                                ),
+                                onPressed: provider.estaFinalizando(uso.id)
+                                    ? null
+                                    : () => _confirmarFinalizar(
+                                        context,
+                                        provider,
+                                        uso,
+                                      ),
+                                child: const Text('Finalizar'),
+                              ),
+                            ],
+                          ],
                         )
-                      : Text(_finConFecha(uso.inicio, uso.fin!)),
+                      : Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(_finConFecha(uso.inicio, uso.fin!)),
+                            if (cierreParaAdmin(uso) case final cierre?)
+                              Text(
+                                cierre,
+                                key: ValueKey('historial_uso_cierre_${uso.id}'),
+                                style: TextStyle(fontSize: 12, color: atenue),
+                              ),
+                          ],
+                        ),
                 ),
                 DataCell(
                   Text(switch (uso.duracion) {
@@ -478,4 +517,55 @@ String _finConFecha(DateTime inicio, DateTime fin) {
   final b = fin.toLocal();
   final mismoDia = a.year == b.year && a.month == b.month && a.day == b.day;
   return mismoDia ? _hora(fin) : '${_hora(fin)} (${_fecha(fin)})';
+}
+
+/// HU-AL-04: cómo terminó, si no lo finalizó el alumno.
+String? cierreParaAdmin(Uso uso) => switch (uso.cierre) {
+  CierreUso.admin when uso.cerradoPor != null =>
+    'Finalizado por ${uso.cerradoPor}',
+  _ => etiquetaCierre(uso),
+};
+
+/// HU-AL-04: confirma antes de cerrar el uso de un alumno.
+Future<void> _confirmarFinalizar(
+  BuildContext context,
+  HistorialUsoProvider provider,
+  Uso uso,
+) async {
+  final alumno = uso.alumno?.nombre ?? 'El alumno';
+  final equipo = uso.equipo?.identificador ?? 'Equipo ${uso.equipoId}';
+  final confirmado = await showDialog<bool>(
+    context: context,
+    builder: (dialogo) => AlertDialog(
+      key: const Key('historial_uso_finalizar_dialogo'),
+      title: const Text('Finalizar uso'),
+      content: Text(
+        'El uso de $equipo terminará ahora. Si $alumno sigue en el equipo, '
+        'tendrá que escanear su QR de nuevo.',
+      ),
+      actions: [
+        TextButton(
+          key: const Key('historial_uso_finalizar_cancelar'),
+          onPressed: () => Navigator.of(dialogo).pop(false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          key: const Key('historial_uso_finalizar_aceptar'),
+          onPressed: () => Navigator.of(dialogo).pop(true),
+          child: const Text('Finalizar'),
+        ),
+      ],
+    ),
+  );
+  if (confirmado != true || !context.mounted) return;
+  final mensajes = ScaffoldMessenger.of(context);
+  final mensaje = await provider.finalizarUso(uso);
+  mensajes
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        key: const Key('historial_uso_finalizar_mensaje'),
+        content: Text(mensaje),
+      ),
+    );
 }

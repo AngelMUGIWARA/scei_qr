@@ -1,4 +1,5 @@
 // HU-AD-08: historial de uso del administrador (filtros, orden y páginas).
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -28,6 +29,7 @@ import 'package:scei_qr/features/usos/data/repositories/historial_uso_repository
 import 'package:scei_qr/features/usos/domain/pagina_historial_uso.dart';
 import 'package:scei_qr/features/usos/domain/repositories/historial_uso_repository.dart';
 import 'package:scei_qr/features/usos/domain/usecases/consultar_historial_uso_usecase.dart';
+import 'package:scei_qr/features/usos/domain/usecases/finalizar_uso_admin_usecase.dart';
 import 'package:scei_qr/features/usos/presentation/providers/historial_uso_provider.dart';
 import 'package:scei_qr/features/usos/presentation/screens/historial_uso_screen.dart';
 
@@ -95,6 +97,18 @@ class _Historial implements HistorialUsoRepository {
   List<Uso> registros;
   Object? error;
   final List<FiltroHistorialUso> filtros = [];
+
+  /// HU-AL-04.
+  final List<int> finalizados = [];
+  Future<Uso> Function(int usoId)? alFinalizar;
+
+  @override
+  Future<Uso> finalizarUso(int usoId) async {
+    finalizados.add(usoId);
+    final responder = alFinalizar;
+    if (responder != null) return responder(usoId);
+    return registros.firstWhere((uso) => uso.id == usoId);
+  }
 
   @override
   Future<PaginaHistorialUso> consultarHistorial(
@@ -946,6 +960,270 @@ void main() {
         find.byKey(const ValueKey('historial_uso_exportar')),
       );
       expect(boton.onPressed, isNull);
+    });
+  });
+
+  group('HU-AL-04 finalizar desde el historial', () {
+    Uso cerrado(int id, CierreUso cierre, {String? por}) {
+      final base = _uso(id);
+      return Uso(
+        id: base.id,
+        alumnoId: base.alumnoId,
+        equipoId: base.equipoId,
+        inicio: base.inicio,
+        fin: base.fin,
+        estado: base.estado,
+        equipo: base.equipo,
+        alumno: base.alumno,
+        cierre: cierre,
+        cerradoPor: por,
+      );
+    }
+
+    Uso finalizadoDe(Uso uso) => Uso(
+      id: uso.id,
+      alumnoId: uso.alumnoId,
+      equipoId: uso.equipoId,
+      inicio: uso.inicio,
+      fin: uso.inicio.add(const Duration(minutes: 30)),
+      estado: EstadoUso.finalizado,
+      equipo: uso.equipo,
+      alumno: uso.alumno,
+      cierre: CierreUso.admin,
+      cerradoPor: 'Persona 1',
+    );
+
+    Finder boton(int id) => find.byKey(ValueKey('historial_uso_finalizar_$id'));
+
+    String textoDialogo(WidgetTester tester) =>
+        (tester
+                    .widget<AlertDialog>(
+                      find.byKey(const Key('historial_uso_finalizar_dialogo')),
+                    )
+                    .content!
+                as Text)
+            .data!;
+
+    testWidgets('solo los usos en curso tienen "Finalizar"', (tester) async {
+      final repo = _Historial([_uso(1), _uso(2, duracion: null)]);
+      await montar(tester, repo, const HistorialUsoScreen());
+
+      expect(boton(2), findsOneWidget);
+      expect(boton(1), findsNothing);
+    });
+
+    testWidgets('cancelar no finaliza', (tester) async {
+      final repo = _Historial([_uso(2, duracion: null)]);
+      await montar(tester, repo, const HistorialUsoScreen());
+
+      await tocar(tester, boton(2));
+      expect(
+        textoDialogo(tester),
+        'El uso de PC-A1 terminará ahora. Si Ana Núñez sigue en el equipo, '
+        'tendrá que escanear su QR de nuevo.',
+      );
+      await tocar(
+        tester,
+        find.byKey(const Key('historial_uso_finalizar_cancelar')),
+      );
+
+      expect(repo.finalizados, isEmpty);
+      expect(boton(2), findsOneWidget);
+    });
+
+    testWidgets('al confirmar lo finaliza y vuelve a consultar', (
+      tester,
+    ) async {
+      final activo = _uso(2, duracion: null);
+      final repo = _Historial([activo]);
+      repo.alFinalizar = (_) async {
+        repo.registros = [finalizadoDe(activo)];
+        return repo.registros.single;
+      };
+      await montar(tester, repo, const HistorialUsoScreen());
+      final consultas = repo.filtros.length;
+
+      await tocar(tester, boton(2));
+      await tocar(
+        tester,
+        find.byKey(const Key('historial_uso_finalizar_aceptar')),
+      );
+
+      expect(repo.finalizados, [2]);
+      expect(repo.filtros.length, consultas + 1);
+      expect(find.text('Uso finalizado'), findsOneWidget);
+      expect(boton(2), findsNothing);
+      expect(
+        find.byKey(const ValueKey('historial_uso_en_curso_2')),
+        findsNothing,
+      );
+      expect(find.text('Finalizado por Persona 1'), findsOneWidget);
+    });
+
+    testWidgets('si ya estaba cerrado muestra el motivo y actualiza', (
+      tester,
+    ) async {
+      final repo = _Historial([_uso(2, duracion: null)]);
+      repo.alFinalizar = (_) async => throw const ConflictException(
+        'El uso se cerró automáticamente al cumplir 4 horas.',
+      );
+      await montar(tester, repo, const HistorialUsoScreen());
+      final consultas = repo.filtros.length;
+
+      await tocar(tester, boton(2));
+      await tocar(
+        tester,
+        find.byKey(const Key('historial_uso_finalizar_aceptar')),
+      );
+
+      expect(
+        find.text('El uso se cerró automáticamente al cumplir 4 horas.'),
+        findsOneWidget,
+      );
+      expect(repo.filtros.length, consultas + 1);
+    });
+
+    testWidgets('sin red avisa y no vuelve a consultar', (tester) async {
+      final repo = _Historial([_uso(2, duracion: null)]);
+      repo.alFinalizar = (_) async => throw const NetworkException();
+      await montar(tester, repo, const HistorialUsoScreen());
+      final consultas = repo.filtros.length;
+
+      await tocar(tester, boton(2));
+      await tocar(
+        tester,
+        find.byKey(const Key('historial_uso_finalizar_aceptar')),
+      );
+
+      expect(find.text(const NetworkException().message), findsOneWidget);
+      expect(repo.filtros.length, consultas);
+      expect(tester.widget<TextButton>(boton(2)).onPressed, isNotNull);
+    });
+
+    testWidgets('mientras se envía no se puede volver a tocar', (tester) async {
+      final repo = _Historial([_uso(2, duracion: null)]);
+      final respuesta = Completer<Uso>();
+      repo.alFinalizar = (_) => respuesta.future;
+      await montar(tester, repo, const HistorialUsoScreen());
+
+      await tocar(tester, boton(2));
+      await tester.tap(
+        find.byKey(const Key('historial_uso_finalizar_aceptar')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(tester.widget<TextButton>(boton(2)).onPressed, isNull);
+      respuesta.complete(_uso(2));
+      await tester.pumpAndSettle();
+      expect(repo.finalizados, [2]);
+    });
+
+    testWidgets('dice cómo terminó si no lo finalizó el alumno', (
+      tester,
+    ) async {
+      final repo = _Historial([
+        cerrado(1, CierreUso.alumno, por: 'Ana Núñez'),
+        cerrado(2, CierreUso.admin, por: 'Ana Torres'),
+        cerrado(3, CierreUso.admin),
+        cerrado(4, CierreUso.automatico),
+      ]);
+      await montar(tester, repo, const HistorialUsoScreen());
+
+      Finder cierre(int id) => find.byKey(ValueKey('historial_uso_cierre_$id'));
+      expect(cierre(1), findsNothing);
+      expect(tester.widget<Text>(cierre(2)).data, 'Finalizado por Ana Torres');
+      expect(
+        tester.widget<Text>(cierre(3)).data,
+        'Finalizado por administración',
+      );
+      expect(tester.widget<Text>(cierre(4)).data, 'Cerrado automáticamente');
+    });
+
+    test('el proveedor sin caso de uso no finaliza', () async {
+      final repo = _Historial([_uso(2, duracion: null)]);
+      final p = HistorialUsoProvider(
+        consultar: ConsultarHistorialUsoUseCase(repo),
+        listarEquipos: ListarEquiposUseCase(_Equipos()),
+      );
+      addTearDown(p.dispose);
+      expect(p.puedeFinalizar, isFalse);
+      expect(await p.finalizarUso(_uso(2)), 'No se pudo finalizar el uso.');
+      expect(repo.finalizados, isEmpty);
+    });
+
+    test('un error inesperado no deja el uso bloqueado', () async {
+      final repo = _Historial([_uso(2, duracion: null)]);
+      repo.alFinalizar = (_) async => throw StateError('x');
+      final p = HistorialUsoProvider(
+        consultar: ConsultarHistorialUsoUseCase(repo),
+        listarEquipos: ListarEquiposUseCase(_Equipos()),
+        finalizar: FinalizarUsoAdminUseCase(repo),
+      );
+      addTearDown(p.dispose);
+      await p.cargar();
+      final consultas = repo.filtros.length;
+
+      expect(
+        await p.finalizarUso(_uso(2)),
+        'No se pudo finalizar el uso. Inténtalo de nuevo.',
+      );
+      expect(p.estaFinalizando(2), isFalse);
+      expect(repo.filtros.length, consultas);
+    });
+
+    test('el servidor recibe PATCH y su 403 se explica', () async {
+      final pedidos = <http.Request>[];
+      var codigo = 200;
+      final fuente = HttpUsosDataSource(
+        baseUrl: 'http://localhost:3000/api/v1',
+        tokenProvider: () async => 'jwt',
+        client: MockClient((request) async {
+          pedidos.add(request);
+          if (codigo != 200) {
+            return http.Response(jsonEncode({'message': 'x'}), codigo);
+          }
+          return http.Response(
+            jsonEncode({
+              'id': 2,
+              'alumnoId': 50,
+              'equipoId': 1,
+              'inicio': '2026-03-10T15:05:00.000Z',
+              'fin': '2026-03-10T15:35:00.000Z',
+              'estado': 'FINALIZADO',
+              'cierre': 'ADMIN',
+              'cerradoPor': {'id': 1, 'username': 'admin', 'fullName': 'Ana'},
+            }),
+            200,
+          );
+        }),
+      );
+      final repo = HistorialUsoRepositoryImpl(fuente);
+
+      final uso = await repo.finalizarUso(2);
+      expect(pedidos.single.method, 'PATCH');
+      expect(pedidos.single.url.path, '/api/v1/usos/2/finalizar');
+      expect(uso.cierre, CierreUso.admin);
+      expect(uso.cerradoPor, 'Ana');
+
+      codigo = 403;
+      await expectLater(
+        repo.finalizarUso(2),
+        throwsA(
+          isA<ForbiddenException>().having(
+            (e) => e.message,
+            'message',
+            'Solo el administrador puede finalizar usos de otros alumnos.',
+          ),
+        ),
+      );
+      codigo = 409;
+      await expectLater(
+        repo.finalizarUso(2),
+        throwsA(
+          isA<ConflictException>().having((e) => e.message, 'message', 'x'),
+        ),
+      );
     });
   });
 }

@@ -53,6 +53,7 @@ import 'features/usos/domain/repositories/cola_usos_pendientes_repository.dart';
 import 'features/usos/domain/repositories/historial_uso_repository.dart';
 import 'features/usos/domain/repositories/usos_repository.dart';
 import 'features/usos/domain/usecases/sincronizar_usos_pendientes_usecase.dart';
+import 'features/usos/presentation/providers/cambios_de_uso.dart';
 import 'features/usos/presentation/providers/sincronizacion_usos_provider.dart';
 import 'features/usuarios/data/datasources/http_usuarios_data_source.dart';
 import 'features/usuarios/data/repositories/usuarios_repository_impl.dart';
@@ -248,6 +249,8 @@ class SceiQrApp extends StatelessWidget {
         Provider<ExportacionRepository>.value(value: exportacionRepository),
         Provider<CompartirArchivo>.value(value: compartirArchivo),
         Provider<ColaUsosPendientesRepository>.value(value: colaUsosPendientes),
+        // HU-AL-04: el aviso de un uso cerrado actualiza la tarjeta del alumno.
+        ChangeNotifierProvider<CambiosDeUso>(create: (_) => CambiosDeUso()),
         ChangeNotifierProvider<AuthProvider>(
           create: (_) {
             final auth = AuthProvider(
@@ -290,6 +293,7 @@ class SceiQrApp extends StatelessWidget {
               auth: context.read<AuthProvider>(),
               navegador: navegadorRaiz,
               mensajes: mensajesRaiz,
+              cambiosDeUso: context.read<CambiosDeUso>(),
             )..iniciar(),
             dispose: (_, coordinador) => coordinador.dispose(),
           ),
