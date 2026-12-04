@@ -63,7 +63,6 @@ const equipo = Equipo(
   nombre: 'LAB-PC-001',
   ubicacion: 'Fila A, Mesa 3',
   activo: true,
-  qrToken: 'qr-token',
 );
 
 final usoRegistrado = Uso(

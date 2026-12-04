@@ -23,7 +23,6 @@ void main() {
     'nombre': 'LAB-PC-001',
     'descripcion': 'Dell OptiPlex 3080',
     'ubicacion': 'Fila A, Mesa 3',
-    'qrToken': 'qr-token',
     'activo': activo,
     'createdAt': '2026-11-05T12:00:00.000Z',
   };

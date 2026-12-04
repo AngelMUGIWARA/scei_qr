@@ -37,7 +37,6 @@ class FakeEquiposRepository implements EquiposRepository {
         identificador: 'LAB-PC-001',
         ubicacion: 'Fila A, Mesa 3',
         activo: true,
-        qrToken: 'qr-token',
       );
     }
     return handler(qrToken);

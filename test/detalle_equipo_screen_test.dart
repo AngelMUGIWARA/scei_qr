@@ -58,7 +58,7 @@ class FakeEquiposRepository implements EquiposRepository {
     regeneraciones++;
     if (errorRegenerar != null) throw errorRegenerar!;
     final actual = equipo!;
-    equipo = actual.copyWith(qrToken: 'qr-token-nuevo');
+    equipo = actual.copyWith(descripcion: 'regenerado');
     return equipo!;
   }
 
@@ -116,7 +116,6 @@ const equipo = Equipo(
   descripcion: 'Dell OptiPlex',
   ubicacion: 'Fila A',
   activo: true,
-  qrToken: 'qr-token-1',
 );
 
 void main() {

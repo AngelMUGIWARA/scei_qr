@@ -6,6 +6,11 @@
 // laboratorio (= ubicacion).
 //
 // HU-AD-07: `laboratorio` permite generar etiquetas por lote.
+//
+// HU-AD-06: el token del QR no está aquí a propósito. La API nunca lo devuelve
+// (con él se podría registrar uso sin estar frente a la computadora): el
+// alumno y soporte lo obtienen solo de la cámara y el QR del administrador lo
+// dibuja el servidor (`GET /equipos/{id}/qr`).
 class Equipo {
   const Equipo({
     required this.id,
@@ -15,7 +20,6 @@ class Equipo {
     this.nombre,
     this.descripcion,
     this.fechaAlta,
-    this.qrToken,
     this.laboratorio,
   });
 
@@ -42,14 +46,6 @@ class Equipo {
 
   final DateTime? fechaAlta;
 
-  /// Payload codificado en el QR del equipo (HU-AD-06: "El QR codifica un
-  /// identificador estable y único"). Equivale a `qrToken` en el backend.
-  ///
-  /// Se regenera solo con `POST /equipos/{id}/regenerar-qr`; al regenerarlo
-  /// el anterior deja de resolver (invalidado). Nulo cuando la respuesta no
-  /// lo incluyó.
-  final String? qrToken;
-
   /// Laboratorio al que pertenece el equipo (HU-AD-07: lote de etiquetas).
   final String? laboratorio;
 
@@ -70,7 +66,6 @@ class Equipo {
     String? descripcion,
     bool? activo,
     DateTime? fechaAlta,
-    String? qrToken,
     String? laboratorio,
   }) {
     return Equipo(
@@ -81,7 +76,6 @@ class Equipo {
       descripcion: descripcion ?? this.descripcion,
       activo: activo ?? this.activo,
       fechaAlta: fechaAlta ?? this.fechaAlta,
-      qrToken: qrToken ?? this.qrToken,
       laboratorio: laboratorio ?? this.laboratorio,
     );
   }

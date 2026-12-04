@@ -169,7 +169,6 @@ const equipo = Equipo(
   descripcion: 'Lenovo ThinkCentre',
   ubicacion: 'Lab de redes',
   activo: true,
-  qrToken: 'token-valido',
 );
 
 Future<void> _pantalla(
