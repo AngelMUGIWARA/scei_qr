@@ -105,6 +105,8 @@ model Uso {
   inicio     DateTime   @default(now())
   fin        DateTime?
   estado     EstadoUso  @default(ACTIVO)
+  cierre     String?              // HU-AL-04: ALUMNO, ADMIN o AUTOMATICO; nulo mientras sigue activo
+  cerradoPorId Int?               // HU-AL-04: quién lo finalizó; nulo en el cierre automático
 }
 
 model Incidencia {
@@ -131,6 +133,8 @@ model Incidencia {
 
 Base: `/api/v1`. Todas las rutas protegidas envían `Authorization: Bearer <jwt>`.
 
+> **Usos olvidados (HU-AL-04):** un uso activo por más de `USO_MAX_HORAS` (4 por defecto) se cierra solo, con fin = inicio + 4 h para no inflar la duración, y se avisa al alumno. Lo revisa una tarea del servidor cada `USO_CIERRE_INTERVALO` segundos (300; 0 la desactiva) y, para que un uso vencido nunca bloquee, también se revisa al registrar un uso, al finalizarlo y al consultar los registros. Dar de baja un equipo o a un alumno cierra su uso activo en la misma transacción (cierre `ADMIN`).
+
 > **Token del QR (HU-AD-06):** ninguna respuesta JSON incluye `qrToken`, ni de equipos ni anidado en usos o incidencias. Es la prueba de que el alumno está frente a la computadora (`POST /usos` lo pide): el alumno y soporte lo obtienen solo escaneando la etiqueta y el QR del administrador lo dibuja el servidor (`/equipos/:id/qr`, `/equipos/etiquetas`). `tests/test_token_qr_oculto.py` recorre todas las rutas con los tres roles y falla si alguna lo devuelve.
 
 | Método | Ruta | Rol permitido | Historia |
@@ -148,7 +152,7 @@ Base: `/api/v1`. Todas las rutas protegidas envían `Authorization: Bearer <jwt>
 | POST | `/equipos/:id/regenerar-qr` | ADMIN | HU-AD-06 (invalida el QR anterior; responde el equipo sin el token) |
 | GET | `/equipos/qr/:qrToken` | autenticado | HU-AL-02, HU-ST-03 (resuelve el QR escaneado) |
 | POST | `/usos` | ALUMNO | HU-AL-03 (body: `qrToken`) |
-| PATCH | `/usos/:id/finalizar` | ALUMNO | HU-AL-04 |
+| PATCH | `/usos/:id/finalizar` | ALUMNO, ADMIN | HU-AL-04 (el alumno, solo los suyos; el administrador, cualquiera que siga activo, y se avisa al alumno. Solo uno gana si dos finalizan a la vez: el otro recibe 409 con el motivo, por ejemplo "El uso se cerró automáticamente al cumplir 4 horas.". Cada uso responde `cierre` y, en el historial y para el administrador, `cerradoPor`) |
 | GET | `/usos/mis-registros?limit=&antesDeId=` | ALUMNO | HU-AL-04, HU-AL-05 (paginación opcional: `limit` 1-100, `antesDeId` = último registro recibido; sin parámetros devuelve todo) |
 | GET | `/usos/historial?desde=&hasta=&laboratorio=&equipoId=&alumnoId=&alumno=&orden=&dir=&pagina=&tamano=` | ADMIN | HU-AD-08 (todos los filtros son opcionales; `desde` incluido y `hasta` no, sobre el inicio; `alumno` busca por nombre, usuario o matrícula sin distinguir acentos; `orden`: `inicio`, `fin`, `duracion`, `equipo`, `laboratorio` o `alumno`, con `dir` `asc` o `desc`, y los usos en curso al final; `tamano` de 1 a 100, 20 por defecto; responde `{items, total, pagina, tamano}`) |
 | POST | `/incidencias` | ALUMNO | HU-AL-06 (multipart: `equipoId`, `tipo`, `descripcion`, `idempotencyKey` y `foto` opcionales; responde con `folio`) |

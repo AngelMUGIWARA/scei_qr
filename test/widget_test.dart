@@ -386,6 +386,9 @@ class _FakeHistorialUso implements HistorialUsoRepository {
   @override
   Future<PaginaHistorialUso> consultarHistorial(FiltroHistorialUso filtro) =>
       throw UnimplementedError();
+
+  @override
+  Future<Uso> finalizarUso(int usoId) => throw UnimplementedError();
 }
 
 class _FakeSupervision implements SupervisionRepository {

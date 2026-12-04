@@ -54,8 +54,7 @@ class _MisRegistrosView extends StatelessWidget {
         key: const Key('mis_registros_error'),
         icono: Icons.cloud_off,
         titulo: 'No se pudieron cargar tus registros',
-        mensaje:
-            provider.mensaje ?? 'Revisa tu conexión e inténtalo de nuevo.',
+        mensaje: provider.mensaje ?? 'Revisa tu conexión e inténtalo de nuevo.',
         accion: FilledButton.tonal(
           key: const Key('mis_registros_reintentar'),
           onPressed: provider.cargar,
@@ -172,6 +171,16 @@ class _RegistroCard extends StatelessWidget {
             Text('Fecha: ${formatearFechaLocal(uso.inicio)}'),
             Text('Inicio: ${formatearHoraLocal(uso.inicio)}'),
             Text('Fin: $_fin'),
+            // HU-AL-04: si no lo finalizó el alumno.
+            if (etiquetaCierre(uso) case final cierre?)
+              Text(
+                cierre,
+                key: ValueKey('mis_registros_cierre_${uso.id}'),
+                style: TextStyle(
+                  fontStyle: FontStyle.italic,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
           ],
         ),
         isThreeLine: true,

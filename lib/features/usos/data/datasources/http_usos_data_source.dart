@@ -146,14 +146,24 @@ class HttpUsosDataSource
 
   /// HU-AL-04: el servidor asigna `fin` y devuelve el uso "FINALIZADO".
   @override
-  Future<UsoModel> finalizarUso(int usoId) async {
+  Future<UsoModel> finalizarUso(int usoId) =>
+      _finalizar(usoId, mensaje403: 'Solo puedes finalizar tus propios usos.');
+
+  /// HU-AL-04: el administrador cierra el uso de cualquier alumno.
+  @override
+  Future<UsoModel> finalizarUsoAdmin(int usoId) => _finalizar(
+    usoId,
+    mensaje403: 'Solo el administrador puede finalizar usos de otros alumnos.',
+  );
+
+  Future<UsoModel> _finalizar(int usoId, {required String mensaje403}) async {
     final uri = Uri.parse('$_normalizedBaseUrl/usos/$usoId/finalizar');
     final response = await _solicitar('PATCH', uri);
 
     if (response.statusCode != 200) {
       _throwHttpError(
         response,
-        mensaje403: 'Solo puedes finalizar tus propios usos.',
+        mensaje403: mensaje403,
         mensaje404: 'El registro de uso no existe.',
         mensaje409: 'El uso ya fue finalizado.',
       );

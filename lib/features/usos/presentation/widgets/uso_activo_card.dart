@@ -9,6 +9,7 @@ import '../../domain/repositories/usos_repository.dart';
 import '../../domain/usecases/finalizar_uso_usecase.dart';
 import '../../domain/usecases/obtener_uso_activo_usecase.dart';
 import '../../domain/resultado_sincronizacion.dart';
+import '../providers/cambios_de_uso.dart';
 import '../providers/sincronizacion_usos_provider.dart';
 import '../providers/uso_activo_provider.dart';
 
@@ -53,8 +54,9 @@ class UsoActivoCard extends StatelessWidget {
 }
 
 /// Vuelve a consultar el uso activo cuando la ruta que contiene la tarjeta
-/// pasa de oculta a visible, o cuando la sincronización registra un uso que
-/// estaba pendiente (HU-AL-03).
+/// pasa de oculta a visible, cuando la sincronización registra un uso que
+/// estaba pendiente (HU-AL-03) o cuando llega el aviso de que su uso se
+/// cerró (HU-AL-04).
 class _RecargarAlVolver extends StatefulWidget {
   const _RecargarAlVolver({required this.child});
 
@@ -67,6 +69,7 @@ class _RecargarAlVolver extends StatefulWidget {
 class _RecargarAlVolverState extends State<_RecargarAlVolver> {
   bool? _eraVisible;
   StreamSubscription<ResultadoSincronizacion>? _suscripcion;
+  CambiosDeUso? _cambios;
 
   @override
   void initState() {
@@ -75,6 +78,11 @@ class _RecargarAlVolverState extends State<_RecargarAlVolver> {
         .read<SincronizacionUsosProvider?>()
         ?.resultados
         .listen(_alSincronizar);
+    _cambios = context.read<CambiosDeUso?>()?..addListener(_alCambiar);
+  }
+
+  void _alCambiar() {
+    if (mounted) context.read<UsoActivoProvider>().cargar();
   }
 
   void _alSincronizar(ResultadoSincronizacion resultado) {
@@ -87,6 +95,7 @@ class _RecargarAlVolverState extends State<_RecargarAlVolver> {
   @override
   void dispose() {
     _suscripcion?.cancel();
+    _cambios?.removeListener(_alCambiar);
     super.dispose();
   }
 
@@ -161,9 +170,9 @@ class _UsoActivoBody extends StatelessWidget {
           // identificado; el resumen de uso finalizado no reporta.
           onReportar: uso.equipo == null
               ? null
-              : () => Navigator.of(
-                  context,
-                ).push(ReportarIncidenciaScreen.ruta(uso.equipo!)),
+              : () =>
+                    Navigator.of(context)
+                        .push(ReportarIncidenciaScreen.ruta(uso.equipo!)),
         );
 
       case UsoActivoStatus.finalizado:

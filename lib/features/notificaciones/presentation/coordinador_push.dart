@@ -7,6 +7,7 @@ import '../../../dominio/aviso_push.dart';
 import '../../../dominio/rol.dart';
 import '../../../dominio/sesion.dart';
 import '../../auth/presentation/providers/auth_provider.dart';
+import '../../usos/presentation/providers/cambios_de_uso.dart';
 import '../domain/notificaciones_repository.dart';
 import 'abrir_incidencia_screen.dart';
 
@@ -18,6 +19,8 @@ import 'abrir_incidencia_screen.dart';
 /// - Al tocar una notificación abre el detalle, solo con la cuenta a la que
 ///   va dirigida. Sin sesión, espera a que se inicie.
 /// - Con la app abierta, la muestra como aviso con "Ver".
+/// - HU-AL-04: el aviso de que se cerró un uso no abre ningún detalle; solo
+///   actualiza el uso activo del alumno.
 class CoordinadorPush {
   CoordinadorPush({
     required this.push,
@@ -26,6 +29,7 @@ class CoordinadorPush {
     required this.auth,
     required this.navegador,
     required this.mensajes,
+    this.cambiosDeUso,
   });
 
   static const otraCuenta = 'Esta notificación es para otra cuenta.';
@@ -36,6 +40,7 @@ class CoordinadorPush {
   final AuthProvider auth;
   final GlobalKey<NavigatorState> navegador;
   final GlobalKey<ScaffoldMessengerState> mensajes;
+  final CambiosDeUso? cambiosDeUso;
 
   final List<StreamSubscription<Object>> _suscripciones = [];
   int? _registradoPara;
@@ -107,6 +112,10 @@ class CoordinadorPush {
       _avisar(const SnackBar(content: Text(otraCuenta)));
       return;
     }
+    if (aviso.tipo == TipoAviso.uso) {
+      cambiosDeUso?.avisar();
+      return;
+    }
     // Después del cuadro: así no lo reemplaza la navegación del inicio de
     // sesión o de la pantalla de arranque.
     WidgetsBinding.instance
@@ -118,6 +127,8 @@ class CoordinadorPush {
 
   void _mostrar(AvisoPush aviso) {
     if (auth.session?.usuarioId != aviso.usuarioId) return;
+    final esDeUso = aviso.tipo == TipoAviso.uso;
+    if (esDeUso) cambiosDeUso?.avisar();
     final texto = [
       aviso.titulo,
       aviso.cuerpo,
@@ -127,7 +138,9 @@ class CoordinadorPush {
         key: const Key('aviso_push'),
         content: Text(texto.isEmpty ? 'Tienes una notificación' : texto),
         duration: const Duration(seconds: 6),
-        action: SnackBarAction(label: 'Ver', onPressed: () => _abrir(aviso)),
+        action: esDeUso
+            ? null
+            : SnackBarAction(label: 'Ver', onPressed: () => _abrir(aviso)),
       ),
     );
   }

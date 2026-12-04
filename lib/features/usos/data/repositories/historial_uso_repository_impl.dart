@@ -1,4 +1,5 @@
 import '../../../../dominio/filtro_historial_uso.dart';
+import '../../../../dominio/uso.dart';
 import '../../domain/pagina_historial_uso.dart';
 import '../../domain/repositories/historial_uso_repository.dart';
 import '../datasources/historial_uso_remote_data_source.dart';
@@ -20,4 +21,8 @@ class HistorialUsoRepositoryImpl implements HistorialUsoRepository {
       tamano: FiltroHistorialUso.tamano,
     );
   }
+
+  @override
+  Future<Uso> finalizarUso(int usoId) async =>
+      (await _remote.finalizarUsoAdmin(usoId)).toEntity();
 }
