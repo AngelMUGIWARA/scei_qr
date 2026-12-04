@@ -100,7 +100,7 @@ void main() {
       expect(find.byKey(const Key('confirmar_estado_dialog')), findsOneWidget);
       expect(find.text('Desactivar técnico'), findsOneWidget);
       expect(
-        find.textContaining('incidencias atendidas se conservarán'),
+        find.textContaining('incidencias resueltas se conservarán'),
         findsOneWidget,
       );
 

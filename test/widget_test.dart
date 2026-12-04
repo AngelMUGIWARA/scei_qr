@@ -8,6 +8,7 @@ import 'package:flutter/material.dart'
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:scei_qr/dominio/cambio_estado_tecnico.dart';
 import 'package:scei_qr/core/config/ambiente.dart';
 import 'package:scei_qr/dominio/alta_alumno.dart';
 import 'package:scei_qr/dominio/alta_equipo.dart';
@@ -124,8 +125,10 @@ class _FakeUsuariosRepository implements UsuariosRepository {
       throw UnimplementedError();
 
   @override
-  Future<Tecnico> cambiarEstadoTecnico(int id, {required bool activo}) =>
-      throw UnimplementedError();
+  Future<CambioEstadoTecnico> cambiarEstadoTecnico(
+    int id, {
+    required bool activo,
+  }) => throw UnimplementedError();
 }
 
 class _FakeUsosRepository implements UsosRepository {

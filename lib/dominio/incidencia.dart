@@ -73,6 +73,7 @@ class CambioEstado {
     required this.fecha,
     this.anterior,
     this.autor,
+    this.motivo,
   });
 
   /// Nulo en la creación del reporte.
@@ -82,6 +83,10 @@ class CambioEstado {
 
   /// Nombre de quien hizo el cambio, si su cuenta aún existe.
   final String? autor;
+
+  /// HU-AD-03: por qué cambió cuando no lo decidió quien la atiende (por
+  /// ejemplo, su técnico fue dado de baja).
+  final String? motivo;
 }
 
 /// HU-ST-06: nota agregada después de resolver la incidencia.

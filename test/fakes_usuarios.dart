@@ -1,3 +1,4 @@
+import 'package:scei_qr/dominio/cambio_estado_tecnico.dart';
 import 'package:scei_qr/dominio/alta_tecnico.dart';
 import 'package:scei_qr/dominio/edicion_tecnico.dart';
 import 'package:scei_qr/dominio/tecnico.dart';
@@ -84,13 +85,24 @@ class FakeUsuariosRepository implements UsuariosRepository {
     return actualizado;
   }
 
+  /// HU-AD-03: lo que el servidor diría que volvió a Pendiente.
+  int incidenciasLiberadas = 0;
+
   @override
-  Future<Tecnico> cambiarEstadoTecnico(int id, {required bool activo}) async {
+  Future<CambioEstadoTecnico> cambiarEstadoTecnico(
+    int id, {
+    required bool activo,
+  }) async {
     cambiarEstadoLlamadas++;
     ultimoId = id;
     ultimoActivo = activo;
     final handler = alCambiarEstado;
-    if (handler != null) return handler(id, activo);
+    if (handler != null) {
+      return CambioEstadoTecnico(
+        tecnico: await handler(id, activo),
+        incidenciasLiberadas: incidenciasLiberadas,
+      );
+    }
 
     final actual = _buscar(id);
     final actualizado = Tecnico(
@@ -102,7 +114,10 @@ class FakeUsuariosRepository implements UsuariosRepository {
       fechaAlta: actual.fechaAlta,
     );
     _reemplazar(actualizado);
-    return actualizado;
+    return CambioEstadoTecnico(
+      tecnico: actualizado,
+      incidenciasLiberadas: incidenciasLiberadas,
+    );
   }
 
   Tecnico _buscar(int id) =>

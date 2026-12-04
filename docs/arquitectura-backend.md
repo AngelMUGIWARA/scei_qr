@@ -139,7 +139,7 @@ Base: `/api/v1`. Todas las rutas protegidas envían `Authorization: Bearer <jwt>
 | POST | `/auth/logout` | autenticado | HU-GEN-02 (incrementa `sesionVersion` del usuario: todos los tokens emitidos antes dejan de servir, en cualquier teléfono; también quita el token de notificaciones) |
 | GET | `/usuarios` | ADMIN | HU-AD-03, HU-AD-12 |
 | POST | `/usuarios` | ADMIN | HU-AD-02, HU-AD-12 |
-| PATCH | `/usuarios/:id` | ADMIN | HU-AD-03, HU-AD-12 |
+| PATCH | `/usuarios/:id` | ADMIN | HU-AD-03, HU-AD-12 (al desactivar a un técnico o quitarle el rol de soporte, sus incidencias `EN_ATENCION` vuelven a `PENDIENTE` sin técnico en la misma transacción, con `motivo` en el historial, y se avisa a los técnicos activos; responde el usuario más `incidenciasLiberadas`) |
 | GET | `/equipos` | ADMIN | HU-AD-05 (alumno y soporte obtienen el equipo escaneando, con `/equipos/qr/:qrToken`) |
 | GET | `/equipos/:id` | ADMIN | HU-AD-05, HU-AD-06 |
 | POST | `/equipos` | ADMIN | HU-AD-04 |
@@ -154,7 +154,7 @@ Base: `/api/v1`. Todas las rutas protegidas envían `Authorization: Bearer <jwt>
 | POST | `/incidencias` | ALUMNO | HU-AL-06 (multipart: `equipoId`, `tipo`, `descripcion`, `idempotencyKey` y `foto` opcionales; responde con `folio`) |
 | GET | `/incidencias/:id/foto` | alumno que reportó, SOPORTE, ADMIN | HU-AL-08 (imagen privada; jpg, png o webp de hasta 5 MB) |
 | GET | `/usos/historial/exportar?formato=pdf\|csv&zona=&...` | ADMIN | HU-AD-11 (mismos filtros y orden que `/usos/historial`, sin página; todos los registros que cumplen, hasta 5000, o 400 "Son demasiados registros (N). Acota los filtros para exportar hasta 5000."; `zona` es el desfase de la hora local en minutos, de -840 a 840, para fechas y horas del archivo; el archivo lleva título, fecha y hora de generación, quién lo generó, filtros legibles ("Sin filtros" si no hay), orden y total; CSV en UTF-8 con BOM; responde como adjunto `historial-uso-AAAA-MM-DD-HHMM.pdf\|csv`) |
-| GET | `/incidencias/:id` | alumno que reportó, SOPORTE, ADMIN | HU-AL-07, HU-ST-06 (detalle con `historial` de estados y `notas`) |
+| GET | `/incidencias/:id` | alumno que reportó, SOPORTE, ADMIN | HU-AL-07, HU-ST-06 (detalle con `historial` de estados y `notas`; cada cambio trae `motivo`, nulo salvo cuando no lo decidió quien la atiende, HU-AD-03) |
 | GET | `/incidencias/mis-reportes` | ALUMNO | HU-AL-07 |
 | GET | `/incidencias?estado=&laboratorio=&desde=&hasta=&asignadas=mias&abiertas=&fechaDe=&q=` | SOPORTE, ADMIN | HU-ST-02, HU-ST-04, HU-ST-07 (`desde` incluido, `hasta` no; `abiertas=true` excluye las resueltas; `fechaDe=resolucion` filtra y ordena por fecha de resolución; `q` busca por folio o código o nombre del equipo; cada incidencia trae `resueltaEn`) |
 | GET | `/incidencias/supervision?estado=&laboratorio=&tecnicoId=&sinAsignar=&atrasadas=&desde=&hasta=&orden=&dir=&pagina=&tamano=` | ADMIN | HU-AD-09 (todos los filtros son opcionales; `tecnicoId` y `sinAsignar=true` no se combinan; `atrasadas=true` deja las abiertas con más de 24 h desde el reporte; `desde` incluido y `hasta` no, sobre el reporte; sin `orden`, primero las pendientes y luego las en atención, de la más antigua, y al final las resueltas, de la más reciente; `orden`: `folio`, `equipo`, `laboratorio`, `alumno`, `tecnico`, `estado`, `reporte` o `antiguedad`, con `dir` `asc` o `desc`; `tamano` de 1 a 100, 20 por defecto; responde `{items, total, pagina, tamano}` y el alumno trae su matrícula) |
