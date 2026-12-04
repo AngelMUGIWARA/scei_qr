@@ -195,6 +195,7 @@ class IncidenciaModel {
     final anterior = json['estadoAnterior'];
     final usuario = json['usuario'];
     final autor = usuario is Map<String, dynamic> ? usuario['fullName'] : null;
+    final motivo = json['motivo'];
     return CambioEstado(
       anterior: anterior == null
           ? null
@@ -202,6 +203,9 @@ class IncidenciaModel {
       nuevo: EstadoIncidencia.desdeApi(json['estadoNuevo'] as String),
       fecha: DateTime.parse(json['fecha'] as String),
       autor: autor is String && autor.trim().isNotEmpty ? autor.trim() : null,
+      motivo: motivo is String && motivo.trim().isNotEmpty
+          ? motivo.trim()
+          : null,
     );
   }
 }

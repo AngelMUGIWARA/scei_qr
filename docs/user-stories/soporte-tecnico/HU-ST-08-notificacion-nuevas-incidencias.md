@@ -30,7 +30,7 @@
 - [x] Incluir equipo y laboratorio en el contenido de la notificación.
 - [x] Manejar la navegación al detalle desde la notificación.
 
-> **Implementación:** al crearse una incidencia (no en los reintentos del mismo reporte), se avisa a todos los técnicos de soporte activos con teléfono registrado. La notificación dice "Nueva incidencia INC-AAAA-NNNN" y, debajo, el código del equipo, el laboratorio, el tipo y el título. Al tocarla se abre el detalle de la incidencia, solo con la cuenta a la que va dirigida. Ver la nota de HU-AL-09 para el registro del teléfono y el aviso con la app abierta.
+> **Implementación:** al crearse una incidencia (no en los reintentos del mismo reporte), se avisa a todos los técnicos de soporte activos con teléfono registrado. La notificación dice "Nueva incidencia INC-AAAA-NNNN" y, debajo, el código del equipo, el laboratorio, el tipo y el título. Al tocarla se abre el detalle de la incidencia, solo con la cuenta a la que va dirigida. Ver la nota de HU-AL-09 para el registro del teléfono y el aviso con la app abierta. Si el técnico que atendía una incidencia es dado de baja (HU-AD-03), la incidencia vuelve a Pendiente y se avisa igual a los técnicos activos con "Incidencia INC-AAAA-NNNN disponible de nuevo".
 
 ---
 

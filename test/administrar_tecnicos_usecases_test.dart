@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:scei_qr/dominio/cambio_estado_tecnico.dart';
 import 'package:scei_qr/core/errors/app_exception.dart';
 import 'package:scei_qr/dominio/alta_tecnico.dart';
 import 'package:scei_qr/dominio/edicion_tecnico.dart';
@@ -61,13 +62,18 @@ class FakeUsuariosRepository implements UsuariosRepository {
   }
 
   @override
-  Future<Tecnico> cambiarEstadoTecnico(int id, {required bool activo}) async {
+  Future<CambioEstadoTecnico> cambiarEstadoTecnico(
+    int id, {
+    required bool activo,
+  }) async {
     cambiarEstadoLlamadas++;
     ultimoId = id;
     ultimoActivo = activo;
     final handler = alCambiarEstado;
-    if (handler != null) return handler(id, activo);
-    return tecnicoDePrueba(activo: activo);
+    if (handler != null) {
+      return CambioEstadoTecnico(tecnico: await handler(id, activo));
+    }
+    return CambioEstadoTecnico(tecnico: tecnicoDePrueba(activo: activo));
   }
 }
 
@@ -171,7 +177,7 @@ void main() {
       final repo = FakeUsuariosRepository();
       final useCase = CambiarEstadoTecnicoUseCase(repo);
 
-      final tecnico = await useCase(7, activo: false);
+      final tecnico = (await useCase(7, activo: false)).tecnico;
 
       expect(tecnico.activo, isFalse);
       expect(repo.cambiarEstadoLlamadas, 1);

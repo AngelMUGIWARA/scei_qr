@@ -105,9 +105,13 @@ class DetalleIncidencia extends StatelessWidget {
               }),
               subtitle: Text(
                 [
-                  fechaHoraReporte(cambio.fecha),
-                  if (cambio.autor != null) cambio.autor!,
-                ].join(' · '),
+                  [
+                    fechaHoraReporte(cambio.fecha),
+                    if (cambio.autor != null) cambio.autor!,
+                  ].join(' · '),
+                  // HU-AD-03: por ejemplo, su técnico fue dado de baja.
+                  if (cambio.motivo != null) cambio.motivo!,
+                ].join('\n'),
               ),
             ),
       ],

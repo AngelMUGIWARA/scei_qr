@@ -1,4 +1,5 @@
 import '../../../../dominio/alta_tecnico.dart';
+import '../../../../dominio/cambio_estado_tecnico.dart';
 import '../../../../dominio/edicion_tecnico.dart';
 import '../../../../dominio/tecnico.dart';
 import '../../domain/repositories/usuarios_repository.dart';
@@ -34,8 +35,14 @@ class UsuariosRepositoryImpl implements UsuariosRepository {
   }
 
   @override
-  Future<Tecnico> cambiarEstadoTecnico(int id, {required bool activo}) async {
+  Future<CambioEstadoTecnico> cambiarEstadoTecnico(
+    int id, {
+    required bool activo,
+  }) async {
     final model = await remote.cambiarEstadoTecnico(id, activo: activo);
-    return model.toEntity();
+    return CambioEstadoTecnico(
+      tecnico: model.toEntity(),
+      incidenciasLiberadas: model.incidenciasLiberadas,
+    );
   }
 }

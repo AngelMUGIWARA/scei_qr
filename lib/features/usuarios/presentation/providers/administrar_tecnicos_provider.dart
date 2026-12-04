@@ -35,6 +35,7 @@ class AdministrarTecnicosProvider extends ChangeNotifier {
   FiltroEstadoTecnicos _filtro = FiltroEstadoTecnicos.todos;
   String? _errorMessage;
   int? _cambiandoEstadoId;
+  int _incidenciasLiberadas = 0;
   int _cargaId = 0;
 
   TecnicosStatus get status => _status;
@@ -48,6 +49,9 @@ class AdministrarTecnicosProvider extends ChangeNotifier {
   bool get isEmpty => _tecnicos.isEmpty;
 
   bool isCambiandoEstado(Tecnico tecnico) => _cambiandoEstadoId == tecnico.id;
+
+  /// HU-AD-03: incidencias que volvieron a Pendiente en la última baja.
+  int get incidenciasLiberadas => _incidenciasLiberadas;
 
   bool get hayCambioEnCurso => _cambiandoEstadoId != null;
 
@@ -98,13 +102,16 @@ class AdministrarTecnicosProvider extends ChangeNotifier {
 
     _cambiandoEstadoId = tecnico.id;
     _errorMessage = null;
+    _incidenciasLiberadas = 0;
     notifyListeners();
 
     try {
-      final actualizado = await cambiarEstadoTecnicoUseCase(
+      final cambio = await cambiarEstadoTecnicoUseCase(
         tecnico.id,
         activo: activo,
       );
+      final actualizado = cambio.tecnico;
+      _incidenciasLiberadas = cambio.incidenciasLiberadas;
 
       final visibles = <Tecnico>[];
       for (final item in _tecnicos) {

@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../dominio/filtro_supervision.dart';
+import '../../../../dominio/incidencia.dart';
 import '../../../../dominio/tecnico.dart';
+import '../../../incidencias/domain/repositories/supervision_repository.dart';
 import '../../domain/repositories/usuarios_repository.dart';
 import '../../domain/usecases/cambiar_estado_tecnico_usecase.dart';
 import '../../domain/usecases/editar_tecnico_usecase.dart';
@@ -17,11 +20,33 @@ class AdministrarTecnicosScreen extends StatelessWidget {
     this.listarUseCase,
     this.cambiarEstadoUseCase,
     this.editarUseCase,
+    this.contarEnAtencion,
   });
 
   final ListarTecnicosUseCase? listarUseCase;
   final CambiarEstadoTecnicoUseCase? cambiarEstadoUseCase;
   final EditarTecnicoUseCase? editarUseCase;
+
+  /// HU-AD-03: cuántas incidencias atiende el técnico ahora mismo. Por
+  /// defecto se consulta en la supervisión del administrador.
+  final Future<int> Function(int tecnicoId)? contarEnAtencion;
+
+  static Future<int> Function(int)? _contarConSupervision(
+    BuildContext context,
+  ) {
+    final SupervisionRepository repositorio;
+    try {
+      repositorio = context.read<SupervisionRepository>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+    return (tecnicoId) async => (await repositorio.consultar(
+      FiltroSupervision(
+        estado: EstadoIncidencia.enAtencion,
+        tecnicoId: tecnicoId,
+      ),
+    )).total;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,15 +66,20 @@ class AdministrarTecnicosScreen extends StatelessWidget {
       ),
       child: _AdministrarTecnicosView(
         editarUseCase: editarUseCase ?? EditarTecnicoUseCase(repository!),
+        contarEnAtencion: contarEnAtencion ?? _contarConSupervision(context),
       ),
     );
   }
 }
 
 class _AdministrarTecnicosView extends StatefulWidget {
-  const _AdministrarTecnicosView({required this.editarUseCase});
+  const _AdministrarTecnicosView({
+    required this.editarUseCase,
+    this.contarEnAtencion,
+  });
 
   final EditarTecnicoUseCase editarUseCase;
+  final Future<int> Function(int tecnicoId)? contarEnAtencion;
 
   @override
   State<_AdministrarTecnicosView> createState() =>
@@ -102,7 +132,20 @@ class _AdministrarTecnicosViewState extends State<_AdministrarTecnicosView> {
     await context.read<AdministrarTecnicosProvider>().cargar();
   }
 
+  /// HU-AD-03: `null` si no se pudo saber.
+  Future<int?> _enAtencion(Tecnico tecnico) async {
+    final contar = widget.contarEnAtencion;
+    if (contar == null) return null;
+    try {
+      return await contar(tecnico.id).timeout(const Duration(seconds: 5));
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _cambiarEstado(Tecnico tecnico, bool activo) async {
+    final enAtencion = activo ? 0 : await _enAtencion(tecnico);
+    if (!mounted) return;
     final confirmado = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -113,7 +156,8 @@ class _AdministrarTecnicosViewState extends State<_AdministrarTecnicosView> {
               ? 'La cuenta de ${tecnico.nombreCompleto} podrá iniciar sesión '
                     'nuevamente.'
               : 'La cuenta de ${tecnico.nombreCompleto} ya no podrá iniciar '
-                    'sesión. Sus incidencias atendidas se conservarán.',
+                    'sesión. ${avisoIncidenciasEnAtencion(enAtencion)}'
+                    'Sus incidencias resueltas se conservarán.',
         ),
         actions: [
           TextButton(
@@ -137,7 +181,10 @@ class _AdministrarTecnicosViewState extends State<_AdministrarTecnicosView> {
     if (!mounted) return;
 
     final mensaje = ok
-        ? (activo ? 'Técnico reactivado' : 'Técnico desactivado')
+        ? (activo
+              ? 'Técnico reactivado'
+              : 'Técnico desactivado.'
+                    '${incidenciasDevueltas(provider.incidenciasLiberadas)}')
         : (provider.errorMessage ?? 'No se pudo actualizar la cuenta');
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(mensaje)));
@@ -378,3 +425,24 @@ class _EstadoChip extends StatelessWidget {
     );
   }
 }
+
+/// HU-AD-03: qué pasa con lo que atiende; [enAtencion] nulo si no se pudo saber.
+String avisoIncidenciasEnAtencion(int? enAtencion) => switch (enAtencion) {
+  null =>
+    'Si tiene incidencias en atención, volverán a Pendiente para que otro '
+        'técnico las tome. ',
+  0 => '',
+  1 =>
+    'Tiene 1 incidencia en atención: volverá a Pendiente para que otro '
+        'técnico la tome. ',
+  final n =>
+    'Tiene $n incidencias en atención: volverán a Pendiente para que otro '
+        'técnico las tome. ',
+};
+
+/// HU-AD-03: complemento del aviso de baja.
+String incidenciasDevueltas(int liberadas) => switch (liberadas) {
+  <= 0 => '',
+  1 => ' 1 incidencia volvió a Pendiente.',
+  final n => ' $n incidencias volvieron a Pendiente.',
+};

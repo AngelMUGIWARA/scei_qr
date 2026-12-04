@@ -8,6 +8,7 @@ class TecnicoModel {
     required this.correo,
     required this.activo,
     this.createdAt,
+    this.incidenciasLiberadas = 0,
   });
 
   final int id;
@@ -17,6 +18,9 @@ class TecnicoModel {
   final bool activo;
   final DateTime? createdAt;
 
+  /// HU-AD-03: solo en la respuesta de `PATCH /usuarios/{id}`.
+  final int incidenciasLiberadas;
+
   factory TecnicoModel.fromJson(Map<String, dynamic> json) {
     return TecnicoModel(
       id: (json['id'] as num).toInt(),
@@ -25,6 +29,10 @@ class TecnicoModel {
       correo: json['correo'] as String?,
       activo: json['activo'] as bool? ?? true,
       createdAt: _fecha(json['createdAt']),
+      incidenciasLiberadas: switch (json['incidenciasLiberadas']) {
+        final int n when n > 0 => n,
+        _ => 0,
+      },
     );
   }
 
