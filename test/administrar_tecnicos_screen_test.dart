@@ -27,6 +27,58 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  group('AdministrarTecnicosScreen - restablecer cierra sesiones', () {
+    Future<void> editar(
+      WidgetTester tester,
+      FakeUsuariosRepository repo, {
+      String? contrasena,
+    }) async {
+      await pumpScreen(tester, repo);
+      final id = repo.tecnicos.first.id;
+      await tester.tap(find.byKey(Key('tecnico_editar_$id')));
+      await tester.pumpAndSettle();
+      if (contrasena != null) {
+        await tester.enterText(
+          find.byKey(const Key('editar_tecnico_password_field')),
+          contrasena,
+        );
+        await tester.enterText(
+          find.byKey(const Key('editar_tecnico_confirmacion_field')),
+          contrasena,
+        );
+      }
+      final boton = find.byKey(const Key('editar_tecnico_button'));
+      await tester.ensureVisible(boton);
+      await tester.pumpAndSettle();
+      await tester.tap(boton);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('avisa que se cerraron sus sesiones al restablecer', (
+      tester,
+    ) async {
+      final repo = FakeUsuariosRepository(tecnicos: tecnicosDePrueba());
+
+      await editar(tester, repo, contrasena: 'NuevaPassword123!');
+
+      expect(
+        find.text('Técnico actualizado. Se cerraron sus sesiones abiertas.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('sin contraseña nueva conserva el mensaje de siempre', (
+      tester,
+    ) async {
+      final repo = FakeUsuariosRepository(tecnicos: tecnicosDePrueba());
+
+      await editar(tester, repo);
+
+      expect(find.text('Técnico actualizado correctamente'), findsOneWidget);
+      expect(find.textContaining('sesiones'), findsNothing);
+    });
+  });
+
   group('AdministrarTecnicosScreen - HU-AD-03', () {
     testWidgets('muestra el listado con el estado de cada técnico', (
       tester,

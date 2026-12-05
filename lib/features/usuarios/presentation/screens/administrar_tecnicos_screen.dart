@@ -116,19 +116,18 @@ class _AdministrarTecnicosViewState extends State<_AdministrarTecnicosView> {
   }
 
   Future<void> _editar(Tecnico tecnico) async {
-    final actualizado = await Navigator.of(context).push<Tecnico>(
-      MaterialPageRoute<Tecnico>(
+    final editado = await Navigator.of(context).push<TecnicoEditado>(
+      MaterialPageRoute<TecnicoEditado>(
         builder: (_) => EditarTecnicoScreen(
           tecnico: tecnico,
           useCase: widget.editarUseCase,
         ),
       ),
     );
-    if (actualizado == null || !mounted) return;
+    if (editado == null || !mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Técnico actualizado correctamente')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(editado.mensaje)));
     await context.read<AdministrarTecnicosProvider>().cargar();
   }
 
