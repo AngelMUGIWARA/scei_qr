@@ -15,6 +15,7 @@ class FakeEquiposRepository implements EquiposRepository {
   Object? error;
   String? ultimaQ;
   String? ultimaUbicacion;
+  String? ultimoLaboratorio;
   bool? ultimoActivo;
   bool? ultimoEstadoSolicitado;
   int listados = 0;
@@ -27,6 +28,7 @@ class FakeEquiposRepository implements EquiposRepository {
     bool? activo,
   }) async {
     listados++;
+    ultimoLaboratorio = laboratorio;
     ultimaQ = q;
     ultimaUbicacion = ubicacion;
     ultimoActivo = activo;
@@ -100,7 +102,108 @@ ListarEquiposProvider construirProvider(
   );
 }
 
+Equipo enLab(int id, String? laboratorio) => Equipo(
+  id: id,
+  identificador: 'PC-$id',
+  laboratorio: laboratorio,
+  ubicacion: 'Fila A',
+  activo: true,
+);
+
 void main() {
+  group('ListarEquiposProvider - filtro por laboratorio (HU-AD-05)', () {
+    late FakeEquiposRepository repo;
+    late ListarEquiposProvider provider;
+
+    setUp(() async {
+      repo = FakeEquiposRepository()
+        ..equipos = [
+          enLab(1, 'Lab B'),
+          enLab(2, 'Lab A'),
+          enLab(3, ' Lab A '),
+          enLab(4, 'Lab A2'),
+          enLab(5, null),
+        ];
+      provider = construirProvider(repo);
+      await provider.cargar();
+    });
+
+    tearDown(() => provider.dispose());
+
+    test('ofrece los laboratorios ordenados y sin repetir', () {
+      expect(provider.laboratorios, ['Lab A', 'Lab A2', 'Lab B']);
+      expect(provider.haySinLaboratorio, isTrue);
+      expect(provider.laboratorio, isNull);
+      expect(provider.hayFiltros, isFalse);
+    });
+
+    test('sin equipos sin laboratorio no ofrece esa opción', () async {
+      repo.equipos = [enLab(1, 'Lab B')];
+      await provider.cargar();
+
+      expect(provider.haySinLaboratorio, isFalse);
+    });
+
+    test('deja solo los del laboratorio elegido, sin ir al servidor', () {
+      var avisos = 0;
+      provider.addListener(() => avisos++);
+      final listados = repo.listados;
+
+      provider.actualizarLaboratorio('Lab A');
+
+      expect(provider.equipos.map((e) => e.id), [2, 3]);
+      expect(provider.laboratorio, 'Lab A');
+      expect(provider.hayFiltros, isTrue);
+      expect(avisos, 1);
+      expect(repo.listados, listados);
+
+      provider.actualizarLaboratorio('Lab A');
+      expect(avisos, 1);
+    });
+
+    test('el filtro del servidor no recibe el laboratorio', () async {
+      provider.actualizarLaboratorio('Lab A');
+      await provider.cargar();
+
+      expect(repo.ultimoLaboratorio, isNull);
+      expect(provider.equipos.map((e) => e.id), [2, 3]);
+    });
+
+    test('"Sin laboratorio" deja los que no tienen uno', () {
+      provider.actualizarLaboratorio(ListarEquiposProvider.sinLaboratorio);
+
+      expect(provider.equipos.map((e) => e.id), [5]);
+      expect(provider.haySinLaboratorio, isTrue);
+    });
+
+    test(
+      'el elegido sigue en las opciones aunque otro filtro lo vacíe',
+      () async {
+        provider.actualizarLaboratorio('Lab B');
+        repo.equipos = [enLab(2, 'Lab A')];
+        await provider.cargar();
+
+        expect(provider.laboratorios, ['Lab A', 'Lab B']);
+        expect(provider.haySinLaboratorio, isFalse);
+        expect(provider.equipos, isEmpty);
+        expect(provider.vacio, isTrue);
+
+        provider.actualizarLaboratorio(ListarEquiposProvider.sinLaboratorio);
+        expect(provider.haySinLaboratorio, isTrue);
+      },
+    );
+
+    test('limpiar los filtros quita el laboratorio', () async {
+      provider.actualizarLaboratorio('Lab B');
+      provider.limpiarFiltros();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      expect(provider.laboratorio, isNull);
+      expect(provider.hayFiltros, isFalse);
+      expect(provider.equipos, hasLength(5));
+    });
+  });
+
   group('ListarEquiposProvider', () {
     test('carga los equipos y pasa los filtros al caso de uso', () async {
       final repo = FakeEquiposRepository()..equipos = [equipoActivo];

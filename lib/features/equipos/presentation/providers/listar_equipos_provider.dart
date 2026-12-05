@@ -10,6 +10,9 @@ import '../../domain/usecases/listar_equipos_usecase.dart';
 enum ListarEquiposStatus { inicial, cargando, cargado, error }
 
 class ListarEquiposProvider extends ChangeNotifier {
+  /// Valor del filtro de laboratorio para los equipos que no tienen uno.
+  static const sinLaboratorio = '';
+
   ListarEquiposProvider({
     required this.listarEquiposUseCase,
     required this.cambiarEstadoEquipoUseCase,
@@ -25,6 +28,7 @@ class ListarEquiposProvider extends ChangeNotifier {
   String? _errorMessage;
   String _busqueda = '';
   String _ubicacion = '';
+  String? _laboratorio;
   bool? _activo;
   bool _refrescando = false;
   int? _procesandoId;
@@ -35,7 +39,35 @@ class ListarEquiposProvider extends ChangeNotifier {
   bool _disposed = false;
 
   ListarEquiposStatus get status => _status;
-  List<Equipo> get equipos => _equipos;
+
+  /// HU-AD-05: el laboratorio se filtra sobre lo que ya trajo el servidor,
+  /// por coincidencia exacta (el filtro del servidor es parcial).
+  List<Equipo> get equipos {
+    final laboratorio = _laboratorio;
+    if (laboratorio == null) return _equipos;
+    return [
+      for (final equipo in _equipos)
+        if (_laboratorioDe(equipo) == laboratorio) equipo,
+    ];
+  }
+
+  /// Laboratorio elegido; `null` es "Todos" y [sinLaboratorio] los que no
+  /// tienen uno.
+  String? get laboratorio => _laboratorio;
+
+  /// Laboratorios de los equipos cargados. El elegido se conserva aunque
+  /// otro filtro deje de traer sus equipos.
+  List<String> get laboratorios => {
+    for (final equipo in _equipos)
+      if (_laboratorioDe(equipo).isNotEmpty) _laboratorioDe(equipo),
+    if ((_laboratorio ?? '').isNotEmpty) _laboratorio!,
+  }.toList()..sort();
+
+  /// Si hay equipos sin laboratorio (dados de alta antes de que fuera
+  /// obligatorio) o ese filtro está elegido.
+  bool get haySinLaboratorio =>
+      _laboratorio == sinLaboratorio ||
+      _equipos.any((equipo) => _laboratorioDe(equipo).isEmpty);
   String? get errorMessage => _errorMessage;
   String get busqueda => _busqueda;
   String get ubicacion => _ubicacion;
@@ -49,8 +81,9 @@ class ListarEquiposProvider extends ChangeNotifier {
   bool get hayFiltros =>
       _busqueda.trim().isNotEmpty ||
       _ubicacion.trim().isNotEmpty ||
+      _laboratorio != null ||
       _activo != null;
-  bool get vacio => _status == ListarEquiposStatus.cargado && _equipos.isEmpty;
+  bool get vacio => _status == ListarEquiposStatus.cargado && equipos.isEmpty;
 
   Future<void> cargar({bool mostrarCarga = true}) async {
     final peticion = ++_peticionActual;
@@ -99,6 +132,12 @@ class ListarEquiposProvider extends ChangeNotifier {
     _programarCarga();
   }
 
+  void actualizarLaboratorio(String? value) {
+    if (value == _laboratorio) return;
+    _laboratorio = value;
+    _notificar();
+  }
+
   void actualizarEstado(bool? value) {
     if (value == _activo) return;
     _activo = value;
@@ -110,6 +149,7 @@ class ListarEquiposProvider extends ChangeNotifier {
     if (!hayFiltros) return;
     _busqueda = '';
     _ubicacion = '';
+    _laboratorio = null;
     _activo = null;
     _debounceTimer?.cancel();
     cargar();
@@ -159,6 +199,9 @@ class ListarEquiposProvider extends ChangeNotifier {
       if (!_disposed) cargar();
     });
   }
+
+  static String _laboratorioDe(Equipo equipo) =>
+      (equipo.laboratorio ?? '').trim();
 
   void _notificar() {
     if (!_disposed) notifyListeners();

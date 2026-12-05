@@ -123,6 +123,7 @@ const activo = Equipo(
   identificador: 'PC-001',
   nombre: 'Equipo de laboratorio',
   descripcion: 'Dell OptiPlex',
+  laboratorio: 'Lab de Redes',
   ubicacion: 'Fila A',
   activo: true,
 );
@@ -131,9 +132,39 @@ const inactivo = Equipo(
   id: 2,
   identificador: 'PC-002',
   nombre: 'Equipo de diseño',
+  laboratorio: 'Lab de Cómputo',
   ubicacion: 'Fila B',
   activo: false,
 );
+
+// Dado de alta antes de que el laboratorio fuera obligatorio.
+const sinLab = Equipo(
+  id: 3,
+  identificador: 'PC-003',
+  ubicacion: 'Fila C',
+  activo: true,
+);
+
+Future<void> elegirLaboratorio(WidgetTester tester, String opcion) async {
+  await tester.tap(find.byKey(const Key('equipos_laboratorio_filtro')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(opcion).last);
+  await tester.pumpAndSettle();
+}
+
+String? laboratorioElegido(WidgetTester tester) => tester
+    .widget<DropdownButton<String?>>(
+      find.descendant(
+        of: find.byKey(const Key('equipos_laboratorio_filtro')),
+        matching: find.byType(DropdownButton<String?>),
+      ),
+    )
+    .value;
+
+List<int> tarjetas(WidgetTester tester) => [
+  for (final id in [1, 2, 3])
+    if (find.byKey(ValueKey('equipo_card_$id')).evaluate().isNotEmpty) id,
+];
 
 void main() {
   Future<FakeEquiposRepository> pumpPantalla(
@@ -155,6 +186,93 @@ void main() {
     await tester.pumpAndSettle();
     return repo;
   }
+
+  group('ListarEquiposScreen - filtro por laboratorio (HU-AD-05)', () {
+    testWidgets('la tarjeta muestra el laboratorio', (tester) async {
+      await pumpPantalla(tester, equipos: [activo, sinLab]);
+
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('equipo_card_1')),
+          matching: find.text('Laboratorio: Lab de Redes'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('equipo_card_3')),
+          matching: find.text('Laboratorio: Sin laboratorio'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('filtra por laboratorio y limpia el filtro', (tester) async {
+      // Con filtros y tres tarjetas, la tercera queda fuera de la vista.
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final repo = await pumpPantalla(
+        tester,
+        equipos: [activo, inactivo, sinLab],
+      );
+      final listados = repo.listados;
+
+      await tester.tap(find.byKey(const Key('equipos_laboratorio_filtro')));
+      await tester.pumpAndSettle();
+      expect(find.text('Lab de Cómputo').last, findsOneWidget);
+      expect(find.text('Sin laboratorio').last, findsOneWidget);
+      await tester.tap(find.text('Lab de Redes').last);
+      await tester.pumpAndSettle();
+
+      expect(tarjetas(tester), [1]);
+      expect(laboratorioElegido(tester), 'Lab de Redes');
+      expect(repo.listados, listados);
+
+      await tester.tap(find.byKey(const Key('equipos_limpiar_filtros')));
+      await tester.pumpAndSettle();
+
+      expect(tarjetas(tester), [1, 2, 3]);
+      // El desplegable vuelve a "Todos" (dibuja todas sus opciones, así que
+      // se revisa el valor elegido y no el texto).
+      expect(laboratorioElegido(tester), isNull);
+    });
+
+    testWidgets('"Sin laboratorio" muestra los equipos que no tienen uno', (
+      tester,
+    ) async {
+      await pumpPantalla(tester, equipos: [activo, sinLab]);
+
+      await elegirLaboratorio(tester, 'Sin laboratorio');
+
+      expect(tarjetas(tester), [3]);
+    });
+
+    testWidgets('sin equipos sin laboratorio no ofrece esa opción', (
+      tester,
+    ) async {
+      await pumpPantalla(tester);
+
+      await tester.tap(find.byKey(const Key('equipos_laboratorio_filtro')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sin laboratorio'), findsNothing);
+    });
+
+    testWidgets('un laboratorio sin equipos muestra el estado vacío', (
+      tester,
+    ) async {
+      await pumpPantalla(tester);
+
+      await elegirLaboratorio(tester, 'Lab de Cómputo');
+      expect(tarjetas(tester), [2]);
+      await tester.tap(find.text('Activos'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('equipos_vacio')), findsOneWidget);
+      expect(find.text('No hay equipos que coincidan'), findsOneWidget);
+    });
+  });
 
   group('ListarEquiposScreen - HU-AD-05', () {
     testWidgets('muestra identificación, ubicación y estado de los equipos', (
