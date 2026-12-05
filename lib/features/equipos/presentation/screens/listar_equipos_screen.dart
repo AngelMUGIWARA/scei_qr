@@ -189,10 +189,8 @@ class _ListarEquiposViewState extends State<_ListarEquiposView> {
   void _abrirDetalle(BuildContext context, Equipo equipo) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => DetalleEquipoScreen(
-          equipoId: equipo.id,
-          equipoInicial: equipo,
-        ),
+        builder: (_) =>
+            DetalleEquipoScreen(equipoId: equipo.id, equipoInicial: equipo),
       ),
     );
   }
@@ -328,6 +326,32 @@ class _Filtros extends StatelessWidget {
             onChanged: provider.actualizarUbicacion,
           ),
           const SizedBox(height: 8),
+          DropdownButtonFormField<String?>(
+            key: const Key('equipos_laboratorio_filtro'),
+            initialValue: provider.laboratorio,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Laboratorio',
+              prefixIcon: Icon(Icons.science_outlined),
+              border: OutlineInputBorder(),
+              isDense: true,
+            ),
+            items: [
+              const DropdownMenuItem(value: null, child: Text('Todos')),
+              for (final laboratorio in provider.laboratorios)
+                DropdownMenuItem(
+                  value: laboratorio,
+                  child: Text(laboratorio, overflow: TextOverflow.ellipsis),
+                ),
+              if (provider.haySinLaboratorio)
+                const DropdownMenuItem(
+                  value: ListarEquiposProvider.sinLaboratorio,
+                  child: Text('Sin laboratorio'),
+                ),
+            ],
+            onChanged: provider.actualizarLaboratorio,
+          ),
+          const SizedBox(height: 8),
           SegmentedButton<_FiltroEstado>(
             key: const Key('equipos_estado_filtro'),
             showSelectedIcon: false,
@@ -389,7 +413,9 @@ class _EquipoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final laboratorio = (equipo.laboratorio ?? '').trim();
     final detalles = <String>[
+      'Laboratorio: ${laboratorio.isEmpty ? 'Sin laboratorio' : laboratorio}',
       'Ubicación: ${equipo.ubicacion}',
       if ((equipo.descripcion ?? '').trim().isNotEmpty) equipo.descripcion!,
     ];
