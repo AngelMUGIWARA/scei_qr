@@ -7,6 +7,20 @@ import '../../domain/repositories/usuarios_repository.dart';
 import '../../domain/usecases/editar_tecnico_usecase.dart';
 import '../providers/editar_tecnico_provider.dart';
 
+/// Resultado de editar un técnico (HU-AD-03).
+class TecnicoEditado {
+  const TecnicoEditado(this.tecnico, {required this.sesionesCerradas});
+
+  final Tecnico tecnico;
+
+  /// Se restableció la contraseña: el servidor cerró todas sus sesiones.
+  final bool sesionesCerradas;
+
+  String get mensaje => sesionesCerradas
+      ? 'Técnico actualizado. Se cerraron sus sesiones abiertas.'
+      : 'Técnico actualizado correctamente';
+}
+
 class EditarTecnicoScreen extends StatelessWidget {
   const EditarTecnicoScreen({super.key, required this.tecnico, this.useCase});
 
@@ -88,7 +102,9 @@ class _EditarTecnicoFormState extends State<_EditarTecnicoForm> {
       return;
     }
 
-    Navigator.of(context).pop(actualizado);
+    Navigator.of(context).pop(
+      TecnicoEditado(actualizado, sesionesCerradas: solicitud.cambiaContrasena),
+    );
   }
 
   String? _validarConfirmacion(String? value) {

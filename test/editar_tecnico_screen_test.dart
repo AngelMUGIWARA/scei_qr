@@ -8,6 +8,10 @@ import 'package:scei_qr/features/usuarios/presentation/screens/editar_tecnico_sc
 import 'fakes_usuarios.dart';
 
 void main() {
+  TecnicoEditado? resultado;
+
+  setUp(() => resultado = null);
+
   Future<void> abrirEditar(
     WidgetTester tester,
     FakeUsuariosRepository repo, {
@@ -22,14 +26,16 @@ void main() {
             body: Center(
               child: ElevatedButton(
                 key: const Key('abrir_editar'),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<Tecnico>(
-                    builder: (_) => EditarTecnicoScreen(
-                      tecnico: objetivo,
-                      useCase: EditarTecnicoUseCase(repo),
+                onPressed: () async {
+                  resultado = await Navigator.of(context).push(
+                    MaterialPageRoute<TecnicoEditado>(
+                      builder: (_) => EditarTecnicoScreen(
+                        tecnico: objetivo,
+                        useCase: EditarTecnicoUseCase(repo),
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                },
                 child: const Text('Abrir'),
               ),
             ),
@@ -98,6 +104,9 @@ void main() {
       );
       expect(repo.ultimaSolicitudEdicion!.contrasenaNueva, isNull);
       expect(find.byKey(const Key('abrir_editar')), findsOneWidget);
+      expect(resultado!.sesionesCerradas, isFalse);
+      expect(resultado!.tecnico.id, 7);
+      expect(resultado!.mensaje, 'Técnico actualizado correctamente');
     });
 
     testWidgets('restablece la contraseña cuando se captura', (tester) async {
@@ -116,6 +125,12 @@ void main() {
 
       expect(repo.editarLlamadas, 1);
       expect(repo.ultimaSolicitudEdicion!.contrasenaNueva, 'NuevaPassword123!');
+      // El servidor cerró todas sus sesiones.
+      expect(resultado!.sesionesCerradas, isTrue);
+      expect(
+        resultado!.mensaje,
+        'Técnico actualizado. Se cerraron sus sesiones abiertas.',
+      );
     });
 
     testWidgets('rechaza contraseñas que no coinciden', (tester) async {
