@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../dominio/alta_equipo.dart';
 import '../../../../dominio/edicion_equipo.dart';
 import '../../../../dominio/equipo.dart';
 import '../../domain/repositories/equipos_repository.dart';
@@ -132,6 +133,7 @@ class _EditarEquipoFormState extends State<_EditarEquipoForm> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _codigoController;
   late final TextEditingController _nombreController;
+  late final TextEditingController _laboratorioController;
   late final TextEditingController _ubicacionController;
   late final TextEditingController _descripcionController;
 
@@ -142,6 +144,9 @@ class _EditarEquipoFormState extends State<_EditarEquipoForm> {
       text: widget.equipo.identificador,
     );
     _nombreController = TextEditingController(text: widget.equipo.nombre ?? '');
+    _laboratorioController = TextEditingController(
+      text: widget.equipo.laboratorio ?? '',
+    );
     _ubicacionController = TextEditingController(text: widget.equipo.ubicacion);
     _descripcionController = TextEditingController(
       text: widget.equipo.descripcion ?? '',
@@ -152,6 +157,7 @@ class _EditarEquipoFormState extends State<_EditarEquipoForm> {
   void dispose() {
     _codigoController.dispose();
     _nombreController.dispose();
+    _laboratorioController.dispose();
     _ubicacionController.dispose();
     _descripcionController.dispose();
     super.dispose();
@@ -166,6 +172,7 @@ class _EditarEquipoFormState extends State<_EditarEquipoForm> {
       codigo: _codigoController.text,
       nombre: _nombreController.text,
       descripcion: _descripcionController.text,
+      laboratorio: _laboratorioController.text,
       ubicacion: _ubicacionController.text,
     );
 
@@ -259,6 +266,22 @@ class _EditarEquipoFormState extends State<_EditarEquipoForm> {
                     prefixIcon: Icon(Icons.badge_outlined),
                     border: OutlineInputBorder(),
                   ),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  key: const Key('editar_equipo_laboratorio_field'),
+                  controller: _laboratorioController,
+                  enabled: !guardando,
+                  maxLength: SolicitudAltaEquipo.maxLaboratorio,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(
+                    labelText: 'Laboratorio',
+                    prefixIcon: Icon(Icons.science_outlined),
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) =>
+                      SolicitudEdicionEquipo.validarLaboratorio(value ?? ''),
                 ),
                 const SizedBox(height: 16),
                 TextFormField(

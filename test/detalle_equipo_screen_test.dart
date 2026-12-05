@@ -114,17 +114,24 @@ const equipo = Equipo(
   identificador: 'PC-001',
   nombre: 'Equipo de laboratorio',
   descripcion: 'Dell OptiPlex',
+  laboratorio: 'Lab de Redes',
   ubicacion: 'Fila A',
   activo: true,
 );
+
+String textoDe(WidgetTester tester, Finder dentro) => tester
+    .widgetList<Text>(find.descendant(of: dentro, matching: find.byType(Text)))
+    .map((t) => t.data)
+    .join(' | ');
 
 void main() {
   Future<FakeEquiposRepository> abrirPantalla(
     WidgetTester tester, {
     FakeEquiposRepository? repo,
     _FakeImpresionService? impresion,
+    Equipo inicial = equipo,
   }) async {
-    final repository = repo ?? FakeEquiposRepository(equipo: equipo);
+    final repository = repo ?? FakeEquiposRepository(equipo: inicial);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -135,8 +142,8 @@ void main() {
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => DetalleEquipoScreen(
-                      equipoId: equipo.id,
-                      equipoInicial: equipo,
+                      equipoId: inicial.id,
+                      equipoInicial: inicial,
                       obtenerEquipoUseCase: ObtenerEquipoUseCase(repository),
                       obtenerImagenQrUseCase: ObtenerImagenQrUseCase(
                         repository,
@@ -175,6 +182,28 @@ void main() {
       expect(find.text('Fila A'), findsOneWidget);
       expect(find.text('Dell OptiPlex'), findsOneWidget);
       expect(find.text('Activo'), findsOneWidget);
+      expect(
+        textoDe(tester, find.byKey(const Key('detalle_equipo_laboratorio'))),
+        'Laboratorio | Lab de Redes',
+      );
+    });
+
+    testWidgets('indica cuando el equipo no tiene laboratorio', (tester) async {
+      await abrirPantalla(
+        tester,
+        inicial: const Equipo(
+          id: 13,
+          identificador: 'PC-002',
+          laboratorio: '   ',
+          ubicacion: 'Fila C',
+          activo: true,
+        ),
+      );
+
+      expect(
+        textoDe(tester, find.byKey(const Key('detalle_equipo_laboratorio'))),
+        'Laboratorio | Sin laboratorio',
+      );
     });
 
     testWidgets('visualiza el QR descargado del backend', (tester) async {

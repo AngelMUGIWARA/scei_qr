@@ -51,6 +51,7 @@ Map<String, dynamic> toUpdateEquipoPayload(SolicitudEdicionEquipo solicitud) {
     'descripcion': solicitud.descripcionNormalizada.isEmpty
         ? null
         : solicitud.descripcionNormalizada,
+    'laboratorio': solicitud.laboratorioNormalizado,
     'ubicacion': solicitud.ubicacionNormalizada,
   };
 }

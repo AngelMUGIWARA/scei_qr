@@ -13,6 +13,9 @@ class SolicitudAltaEquipo {
     this.descripcion = '',
   });
 
+  /// Largo máximo del laboratorio que acepta el servidor.
+  static const maxLaboratorio = 120;
+
   final String identificador;
 
   /// Laboratorio al que pertenece el equipo. Se persiste en el backend y se

@@ -133,6 +133,26 @@ void main() {
       expect(find.byKey(const Key('registrar_equipo_button')), findsOneWidget);
     });
 
+    testWidgets('el laboratorio admite hasta 120 caracteres', (tester) async {
+      await pump(tester, FakeEquiposRepository());
+
+      await tester.enterText(
+        find.byKey(const Key('equipo_laboratorio_field')),
+        'L' * 130,
+      );
+      await tester.pump();
+
+      expect(
+        tester
+            .widget<TextFormField>(
+              find.byKey(const Key('equipo_laboratorio_field')),
+            )
+            .controller
+            ?.text,
+        'L' * 120,
+      );
+    });
+
     testWidgets('valida los campos obligatorios vacíos antes de enviar', (
       tester,
     ) async {

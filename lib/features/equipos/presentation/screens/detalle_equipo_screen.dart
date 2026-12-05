@@ -311,6 +311,15 @@ class _DetalleEquipoVista extends StatelessWidget {
                       ),
                       const Divider(height: 24),
                       _Dato(
+                        key: const Key('detalle_equipo_laboratorio'),
+                        icono: Icons.science_outlined,
+                        etiqueta: 'Laboratorio',
+                        valor: (equipo.laboratorio ?? '').trim().isEmpty
+                            ? 'Sin laboratorio'
+                            : equipo.laboratorio!.trim(),
+                      ),
+                      const SizedBox(height: 8),
+                      _Dato(
                         icono: Icons.place_outlined,
                         etiqueta: 'Ubicación dentro del laboratorio',
                         valor: equipo.ubicacion,
@@ -479,6 +488,7 @@ class _DetalleEquipoVista extends StatelessWidget {
 
 class _Dato extends StatelessWidget {
   const _Dato({
+    super.key,
     required this.icono,
     required this.etiqueta,
     required this.valor,
