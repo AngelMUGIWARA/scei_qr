@@ -33,6 +33,7 @@ class FakeEquiposRepository implements EquiposRepository {
       descripcion: solicitud.descripcionNormalizada.isEmpty
           ? null
           : solicitud.descripcionNormalizada,
+      laboratorio: solicitud.laboratorioNormalizado,
       ubicacion: solicitud.ubicacionNormalizada,
     );
     return equipo;
@@ -80,13 +81,36 @@ const equipo = Equipo(
   identificador: 'PC-001',
   nombre: 'Equipo de laboratorio',
   descripcion: 'Dell OptiPlex',
+  laboratorio: 'Lab de Redes',
   ubicacion: 'Fila A',
   activo: true,
 );
 
+// Equipo dado de alta antes de que el laboratorio fuera obligatorio.
+const equipoSinLaboratorio = Equipo(
+  id: 2,
+  identificador: 'PC-002',
+  ubicacion: 'Fila C',
+  activo: true,
+);
+
+// El botón queda debajo del pliegue con todos los campos.
+Future<void> guardar(WidgetTester tester) async {
+  final boton = find.byKey(const Key('editar_equipo_guardar'));
+  await tester.ensureVisible(boton);
+  await tester.pumpAndSettle();
+  await tester.tap(boton);
+}
+
+String? textoDe(WidgetTester tester, String clave) =>
+    tester.widget<TextFormField>(find.byKey(Key(clave))).controller?.text;
+
 void main() {
-  Future<FakeEquiposRepository> abrirPantalla(WidgetTester tester) async {
-    final repo = FakeEquiposRepository(equipo);
+  Future<FakeEquiposRepository> abrirPantalla(
+    WidgetTester tester, {
+    Equipo inicial = equipo,
+  }) async {
+    final repo = FakeEquiposRepository(inicial);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -97,8 +121,8 @@ void main() {
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<bool>(
                     builder: (_) => EditarEquipoScreen(
-                      equipoId: equipo.id,
-                      equipoInicial: equipo,
+                      equipoId: inicial.id,
+                      equipoInicial: inicial,
                       obtenerEquipoUseCase: ObtenerEquipoUseCase(repo),
                       actualizarEquipoUseCase: ActualizarEquipoUseCase(repo),
                     ),
@@ -150,6 +174,10 @@ void main() {
         'Fila A',
       );
       expect(
+        textoDe(tester, 'editar_equipo_laboratorio_field'),
+        'Lab de Redes',
+      );
+      expect(
         tester
             .widget<TextFormField>(
               find.byKey(const Key('editar_equipo_descripcion_field')),
@@ -168,6 +196,10 @@ void main() {
         'Equipo de diseño',
       );
       await tester.enterText(
+        find.byKey(const Key('editar_equipo_laboratorio_field')),
+        '  Lab de Diseño  ',
+      );
+      await tester.enterText(
         find.byKey(const Key('editar_equipo_ubicacion_field')),
         'Fila B, Mesa 1',
       );
@@ -175,13 +207,14 @@ void main() {
         find.byKey(const Key('editar_equipo_descripcion_field')),
         'HP EliteDesk',
       );
-      await tester.tap(find.byKey(const Key('editar_equipo_guardar')));
+      await guardar(tester);
       await tester.pumpAndSettle();
 
       expect(repo.actualizaciones, 1);
       expect(repo.ultimaSolicitud!.codigoNormalizado, 'PC-001');
       expect(repo.ultimaSolicitud!.nombreEfectivo, 'Equipo de diseño');
       expect(repo.ultimaSolicitud!.ubicacionNormalizada, 'Fila B, Mesa 1');
+      expect(repo.ultimaSolicitud!.laboratorioNormalizado, 'Lab de Diseño');
       expect(
         find.byKey(const Key('equipo_actualizado_dialog')),
         findsOneWidget,
@@ -207,7 +240,7 @@ void main() {
         find.byKey(const Key('editar_equipo_ubicacion_field')),
         '',
       );
-      await tester.tap(find.byKey(const Key('editar_equipo_guardar')));
+      await guardar(tester);
       await tester.pumpAndSettle();
 
       expect(repo.actualizaciones, 0);
@@ -219,6 +252,60 @@ void main() {
         find.text('La ubicación dentro del laboratorio es obligatoria'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('no deja quitar el laboratorio', (tester) async {
+      final repo = await abrirPantalla(tester);
+
+      await tester.enterText(
+        find.byKey(const Key('editar_equipo_laboratorio_field')),
+        '   ',
+      );
+      await guardar(tester);
+      await tester.pumpAndSettle();
+
+      expect(repo.actualizaciones, 0);
+      // Debajo del campo, no solo en el aviso general del formulario.
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('editar_equipo_laboratorio_field')),
+          matching: find.text('El laboratorio es obligatorio'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a un equipo sin laboratorio se le pide capturarlo', (
+      tester,
+    ) async {
+      final repo = await abrirPantalla(tester, inicial: equipoSinLaboratorio);
+
+      expect(textoDe(tester, 'editar_equipo_laboratorio_field'), '');
+      await guardar(tester);
+      await tester.pumpAndSettle();
+      expect(repo.actualizaciones, 0);
+      expect(find.text('El laboratorio es obligatorio'), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const Key('editar_equipo_laboratorio_field')),
+        'Lab de Redes',
+      );
+      await guardar(tester);
+      await tester.pumpAndSettle();
+      expect(repo.actualizaciones, 1);
+      expect(repo.ultimaSolicitud!.laboratorioNormalizado, 'Lab de Redes');
+    });
+
+    testWidgets('el laboratorio admite hasta 120 caracteres', (tester) async {
+      await abrirPantalla(tester);
+
+      await tester.enterText(
+        find.byKey(const Key('editar_equipo_laboratorio_field')),
+        'L' * 130,
+      );
+      await tester.pump();
+
+      expect(textoDe(tester, 'editar_equipo_laboratorio_field'), 'L' * 120);
     });
   });
 }

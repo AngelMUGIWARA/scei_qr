@@ -38,6 +38,7 @@ void main() {
     test('envía solo los campos editables y deriva el nombre del código', () {
       const solicitud = SolicitudEdicionEquipo(
         codigo: ' LAB-PC-001 ',
+        laboratorio: '  Lab de Redes  ',
         ubicacion: ' Fila A ',
       );
 
@@ -45,21 +46,22 @@ void main() {
         'codigo': 'LAB-PC-001',
         'nombre': 'LAB-PC-001',
         'descripcion': null,
+        'laboratorio': 'Lab de Redes',
         'ubicacion': 'Fila A',
       });
     });
 
-    test('no envía laboratorio (se conserva), activo ni timestamps', () {
+    test('no envía activo ni timestamps', () {
       final payload = toUpdateEquipoPayload(
         const SolicitudEdicionEquipo(
           codigo: 'LAB-PC-001',
           nombre: 'Equipo',
           descripcion: 'Dell',
+          laboratorio: 'Lab 1',
           ubicacion: 'Fila A',
         ),
       );
 
-      expect(payload.containsKey('laboratorio'), isFalse);
       expect(payload.containsKey('activo'), isFalse);
       expect(payload.containsKey('updated_at'), isFalse);
     });
@@ -169,6 +171,7 @@ void main() {
           'codigo': 'LAB-PC-002',
           'nombre': 'Equipo de diseño',
           'descripcion': 'Dell',
+          'laboratorio': 'Lab 1',
           'ubicacion': 'Fila B',
         });
         return http.Response(
@@ -183,6 +186,7 @@ void main() {
           codigo: 'LAB-PC-002',
           nombre: 'Equipo de diseño',
           descripcion: 'Dell',
+          laboratorio: 'Lab 1',
           ubicacion: 'Fila B',
         ),
       );
@@ -206,6 +210,7 @@ void main() {
             12,
             const SolicitudEdicionEquipo(
               codigo: 'LAB-PC-001',
+              laboratorio: 'Lab 1',
               ubicacion: 'Fila A',
             ),
           ),

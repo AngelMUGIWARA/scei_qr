@@ -169,6 +169,7 @@ class _RegistrarEquipoFormState extends State<_RegistrarEquipoForm> {
                     key: const Key('equipo_laboratorio_field'),
                     controller: _laboratorioController,
                     enabled: !isLoading,
+                    maxLength: SolicitudAltaEquipo.maxLaboratorio,
                     textCapitalization: TextCapitalization.words,
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
