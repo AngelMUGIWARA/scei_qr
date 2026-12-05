@@ -71,11 +71,32 @@ class HttpAuthDataSource implements AuthRemoteDataSource {
     throw const ServerException();
   }
 
+  /// 429: la cuenta está bloqueada por intentos fallidos. El tiempo sale de
+  /// `Retry-After`; si no viene, del mensaje del servidor.
+  DemasiadosIntentosException _demasiadosIntentos(http.Response response) {
+    final segundos = int.tryParse(response.headers['retry-after'] ?? '');
+    if (segundos != null && segundos > 0) {
+      return DemasiadosIntentosException.esperando(segundos);
+    }
+    try {
+      final mensaje =
+          (jsonDecode(response.body) as Map<String, dynamic>)['message'];
+      if (mensaje is String && mensaje.trim().isNotEmpty) {
+        return DemasiadosIntentosException(mensaje.trim());
+      }
+    } catch (_) {}
+    return const DemasiadosIntentosException();
+  }
+
   AuthResponseModel _mapResponse(http.Response response) {
     // 401 (credenciales inválidas / cuenta inactiva) y 400 (DTO inválido)
     // comparten el mismo mensaje genérico: no revelar cuál falló.
     if (response.statusCode == 401 || response.statusCode == 400) {
       throw const AuthException();
+    }
+
+    if (response.statusCode == 429) {
+      throw _demasiadosIntentos(response);
     }
 
     if (response.statusCode != 200) {
