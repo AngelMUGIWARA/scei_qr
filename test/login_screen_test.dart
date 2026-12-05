@@ -89,6 +89,28 @@ void main() {
       expect(find.byType(HomeScreen), findsNothing);
     });
 
+    testWidgets('demasiados intentos muestran cuánto esperar', (
+        tester,
+        ) async {
+      final repo = FakeAuthRepository(
+        alLogin: (_, _) async =>
+            throw DemasiadosIntentosException.esperando(840),
+      );
+
+      await pumpLogin(tester, repo);
+      await ingresar(tester, username: 'admin', password: 'incorrecta');
+
+      expect(find.byKey(const Key('login_error_message')), findsOneWidget);
+      expect(
+        find.text(
+          'Demasiados intentos fallidos. Espera 14 minutos e inténtalo de '
+          'nuevo.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(HomeScreen), findsNothing);
+    });
+
     testWidgets('credenciales inválidas muestran el mensaje genérico', (
         tester,
         ) async {

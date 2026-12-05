@@ -187,6 +187,94 @@ void main() {
         throwsA(isA<NetworkException>()),
       );
     });
+
+    group('429 por demasiados intentos', () {
+      Future<Object?> errorDe(http.Response respuesta) async {
+        final ds = HttpAuthDataSource(
+          baseUrl: baseUrl,
+          client: MockClient((_) async => respuesta),
+        );
+        try {
+          await ds.login('admin', 'NoEsLaClave1');
+        } catch (e) {
+          return e;
+        }
+        return null;
+      }
+
+      String cuerpo429(String mensaje) => jsonEncode({
+        'statusCode': 429,
+        'message': mensaje,
+        'error': 'Too Many Requests',
+      });
+
+      for (final (segundos, texto) in [
+        ('900', 'Espera 15 minutos e'),
+        (' 61 ', 'Espera 2 minutos e'),
+        ('60', 'Espera 1 minuto e'),
+        ('30', 'Espera 1 minuto e'),
+        ('1', 'Espera 1 minuto e'),
+      ]) {
+        test('Retry-After "$segundos" → "$texto"', () async {
+          final e = await errorDe(
+            http.Response(
+              cuerpo429('otro texto'),
+              429,
+              headers: {'retry-after': segundos},
+            ),
+          );
+          expect(e, isA<DemasiadosIntentosException>());
+          expect(
+            (e as DemasiadosIntentosException).message,
+            'Demasiados intentos fallidos. $texto inténtalo de nuevo.',
+          );
+        });
+      }
+
+      for (final encabezado in [null, '', '0', '-5', 'Wed, 21 Oct 2026']) {
+        test('sin Retry-After útil ("$encabezado") usa el mensaje del '
+            'servidor', () async {
+          final e = await errorDe(
+            http.Response.bytes(
+              utf8.encode(cuerpo429('  Espera 3 minutos, dice el servidor.  ')),
+              429,
+              headers: {
+                'content-type': 'application/json; charset=utf-8',
+                'retry-after': ?encabezado,
+              },
+            ),
+          );
+          expect(e, isA<DemasiadosIntentosException>());
+          expect(
+            (e as DemasiadosIntentosException).message,
+            'Espera 3 minutos, dice el servidor.',
+          );
+        });
+      }
+
+      for (final cuerpo in [
+        '',
+        'no es json',
+        '{"message": "  "}',
+        '{"message": 5}',
+        '[]',
+      ]) {
+        test('sin tiempo ni mensaje ("$cuerpo") da el genérico', () async {
+          final e = await errorDe(http.Response(cuerpo, 429));
+          expect(e, isA<DemasiadosIntentosException>());
+          expect(
+            (e as DemasiadosIntentosException).message,
+            'Demasiados intentos fallidos. Espera unos minutos e inténtalo '
+            'de nuevo.',
+          );
+        });
+      }
+
+      test('otros códigos no cambian', () async {
+        expect(await errorDe(http.Response('', 401)), isA<AuthException>());
+        expect(await errorDe(http.Response('', 503)), isA<ServerException>());
+      });
+    });
   });
 
   group('HttpAuthDataSource - validación de URL', () {

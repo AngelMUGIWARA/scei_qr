@@ -19,6 +19,24 @@ class AuthException extends AppException {
   const AuthException([super.message = 'Usuario o contraseña incorrectos']);
 }
 
+/// 429 al iniciar sesión: demasiados intentos fallidos seguidos y la cuenta
+/// quedó bloqueada un rato (HU-AL-01, HU-ST-01, HU-AD-01).
+class DemasiadosIntentosException extends AppException {
+  const DemasiadosIntentosException([
+    super.message = 'Demasiados intentos fallidos. Espera unos minutos e inténtalo de nuevo.',
+  ]);
+
+  /// Mensaje para una espera de [segundos] (mayor que 0), en minutos
+  /// redondeados hacia arriba.
+  factory DemasiadosIntentosException.esperando(int segundos) {
+    final minutos = (segundos + 59) ~/ 60;
+    final unidad = minutos == 1 ? 'minuto' : 'minutos';
+    return DemasiadosIntentosException(
+      'Demasiados intentos fallidos. Espera $minutos $unidad e inténtalo de nuevo.',
+    );
+  }
+}
+
 /// Sin conectividad, DNS o timeout.
 class NetworkException extends AppException {
   const NetworkException([
