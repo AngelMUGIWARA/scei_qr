@@ -16,7 +16,7 @@ abstract class AppException implements Exception {
 ///
 /// CA HU-AL-01: nunca revela si falló el usuario o la contraseña.
 class AuthException extends AppException {
-  const AuthException([super.message = 'Usuario o contraseña incorrectos']);
+  const AuthException([super.message = 'Credenciales incorrectas']);
 }
 
 /// 429 al iniciar sesión: demasiados intentos fallidos seguidos y la cuenta

@@ -43,7 +43,7 @@ void main() {
 
       expect(ok, isFalse);
       expect(provider.status, AuthStatus.error);
-      expect(provider.errorMessage, 'Usuario o contraseña incorrectos');
+      expect(provider.errorMessage, 'Credenciales incorrectas');
       expect(provider.session, isNull);
       expect(provider.isAuthenticated, isFalse);
     });
@@ -52,13 +52,13 @@ void main() {
       // El backend devuelve el mismo 401 para cuenta desactivada.
       final repo = FakeAuthRepository(
         alLogin: (_, _) async =>
-            throw const AuthException('Usuario o contraseña incorrectos'),
+            throw const AuthException('Credenciales incorrectas'),
       );
       final provider = crearProvider(repo);
 
       await provider.login('soporte', 'Password123!');
 
-      expect(provider.errorMessage, 'Usuario o contraseña incorrectos');
+      expect(provider.errorMessage, 'Credenciales incorrectas');
     });
 
     test('error inesperado no filtra detalles internos', () async {
@@ -70,7 +70,7 @@ void main() {
       await provider.login('alumno1', 'Password123!');
 
       expect(provider.status, AuthStatus.error);
-      expect(provider.errorMessage, 'Usuario o contraseña incorrectos');
+      expect(provider.errorMessage, 'Credenciales incorrectas');
       expect(provider.errorMessage, isNot(contains('BD')));
     });
 

@@ -14,7 +14,7 @@ class LoginUseCase {
     final user = username.trim();
 
     if (user.isEmpty || password.isEmpty) {
-      throw const ValidationException('Completa usuario y contraseña.');
+      throw const ValidationException('Completa usuario o matrícula y contraseña.');
     }
 
     if (password.length < 6) {

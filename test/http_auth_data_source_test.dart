@@ -120,7 +120,7 @@ void main() {
           isA<AuthException>().having(
             (e) => e.message,
             'mensaje',
-            'Usuario o contraseña incorrectos',
+            'Credenciales incorrectas',
           ),
         ),
       );
@@ -145,7 +145,7 @@ void main() {
           isA<AuthException>().having(
             (e) => e.message,
             'mensaje',
-            'Usuario o contraseña incorrectos',
+            'Credenciales incorrectas',
           ),
         ),
       );
