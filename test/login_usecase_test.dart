@@ -62,6 +62,28 @@ void main() {
     );
 
     test(
+      'usuario o contraseña vacíos piden completar usuario o matrícula',
+      () async {
+        final repo = FakeAuthRepository(
+          alLogin: (_, _) async => sesionDePrueba(),
+        );
+        final useCase = LoginUseCase(repo);
+        final mensajeEsperado = isA<ValidationException>().having(
+          (e) => e.message,
+          'mensaje',
+          'Completa usuario o matrícula y contraseña.',
+        );
+
+        await expectLater(
+          useCase('', 'Password123!'),
+          throwsA(mensajeEsperado),
+        );
+        await expectLater(useCase('alumno1', ''), throwsA(mensajeEsperado));
+        expect(repo.loginLlamadas, 0);
+      },
+    );
+
+    test(
       'contraseña corta usa el mensaje genérico (no revela el campo)',
       () async {
         final repo = FakeAuthRepository(
@@ -74,7 +96,7 @@ void main() {
             isA<AuthException>().having(
               (e) => e.message,
               'mensaje',
-              'Usuario o contraseña incorrectos',
+              'Credenciales incorrectas',
             ),
           ),
         );

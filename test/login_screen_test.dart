@@ -70,9 +70,24 @@ void main() {
         ) async {
       await pumpLogin(tester, FakeAuthRepository());
 
-      expect(find.text('Usuario'), findsOneWidget);
+      expect(find.text('Usuario o matrícula'), findsOneWidget);
       expect(find.text('Contraseña'), findsOneWidget);
       expect(find.byKey(const Key('login_button')), findsOneWidget);
+    });
+
+    testWidgets('la etiqueta del primer campo indica usuario o matrícula', (
+        tester,
+        ) async {
+      await pumpLogin(tester, FakeAuthRepository());
+
+      final campo = tester.widget<TextField>(
+        find.descendant(
+          of: find.byType(TextFormField).at(0),
+          matching: find.byType(TextField),
+        ),
+      );
+      expect(campo.decoration?.labelText, 'Usuario o matrícula');
+      expect(find.text('Usuario'), findsNothing);
     });
 
     testWidgets('valida campos vacíos antes de enviar', (tester) async {
@@ -83,7 +98,7 @@ void main() {
       await pumpLogin(tester, repo);
       await enviar(tester);
 
-      expect(find.text('Ingresa tu usuario'), findsOneWidget);
+      expect(find.text('Ingresa tu usuario o matrícula'), findsOneWidget);
       expect(find.text('Ingresa tu contraseña'), findsOneWidget);
       expect(repo.loginLlamadas, 0);
       expect(find.byType(HomeScreen), findsNothing);
@@ -122,7 +137,7 @@ void main() {
       await ingresar(tester, username: 'admin', password: 'incorrecta');
 
       expect(find.byKey(const Key('login_error_message')), findsOneWidget);
-      expect(find.text('Usuario o contraseña incorrectos'), findsOneWidget);
+      expect(find.text('Credenciales incorrectas'), findsOneWidget);
       expect(find.byType(HomeScreen), findsNothing);
     });
 
@@ -141,7 +156,7 @@ void main() {
         expect(repo.loginLlamadas, 0);
         expect(find.text('Mínimo 6 caracteres'), findsNothing);
         expect(
-          find.text('Usuario o contraseña incorrectos'),
+          find.text('Credenciales incorrectas'),
           findsOneWidget,
         );
       },

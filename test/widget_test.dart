@@ -253,7 +253,7 @@ void main() {
 
     // Sin sesión persistida → formulario de login.
     expect(find.text('Iniciar sesión'), findsOneWidget);
-    expect(find.text('Usuario'), findsOneWidget);
+    expect(find.text('Usuario o matrícula'), findsOneWidget);
     expect(find.text('Contraseña'), findsOneWidget);
   });
 

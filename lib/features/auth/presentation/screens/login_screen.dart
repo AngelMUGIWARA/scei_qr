@@ -56,7 +56,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   String? _validateUsername(String? value) {
     if (value == null || value.trim().isEmpty) {
-      return 'Ingresa tu usuario';
+      return 'Ingresa tu usuario o matrícula';
     }
 
     return null;
@@ -114,7 +114,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     textInputAction: TextInputAction.next,
                     autofillHints: const [AutofillHints.username],
                     decoration: const InputDecoration(
-                      labelText: 'Usuario',
+                      labelText: 'Usuario o matrícula',
                       prefixIcon: Icon(Icons.person_outline),
                       border: OutlineInputBorder(),
                     ),

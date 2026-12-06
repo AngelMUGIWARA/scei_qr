@@ -97,7 +97,7 @@ class AuthProvider extends ChangeNotifier {
     } catch (_) {
       _session = null;
       _status = AuthStatus.error;
-      _errorMessage = 'Usuario o contraseña incorrectos';
+      _errorMessage = 'Credenciales incorrectas';
       notifyListeners();
       return false;
     }
