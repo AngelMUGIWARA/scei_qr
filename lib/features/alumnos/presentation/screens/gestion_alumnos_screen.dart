@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../../dominio/alumno.dart';
 import '../../../../presentacion/widgets/chip_estado_activo.dart';
 import '../../../../presentacion/widgets/control_activo.dart';
+import '../../../../presentacion/widgets/estado_vacio.dart';
 import '../../domain/repositories/alumnos_repository.dart';
 import '../../domain/usecases/cambiar_estado_alumno_usecase.dart';
 import '../../domain/usecases/listar_alumnos_usecase.dart';
@@ -220,14 +221,16 @@ class _GestionAlumnosVistaState extends State<_GestionAlumnosVista> {
     }
 
     if (provider.alumnos.isEmpty) {
-      return Center(
+      final buscando = provider.busqueda.trim().isNotEmpty;
+      return EstadoVacio(
         key: const Key('gestion_alumnos_vacio'),
-        child: const Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'No hay cuentas de alumno que coincidan con la búsqueda.',
-          ),
-        ),
+        icono: buscando ? Icons.search_off : Icons.school_outlined,
+        titulo: buscando
+            ? 'No hay cuentas de alumno que coincidan con la búsqueda.'
+            : 'Aún no hay alumnos registrados',
+        mensaje: buscando
+            ? 'Ajusta la búsqueda para ver más resultados.'
+            : 'Usa el botón «Registrar alumno» para dar de alta el primero.',
       );
     }
 

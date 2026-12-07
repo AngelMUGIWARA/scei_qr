@@ -81,6 +81,20 @@ class _Usos implements UsosRepository {
       : throw UnimplementedError();
 }
 
+/// Los filtros secundarios están plegados: se despliegan si hace falta.
+Future<void> abrirFiltros(WidgetTester tester) async {
+  final toggle = find.byKey(const Key('incidencias_filtros_toggle'));
+  if (find
+      .byKey(const Key('incidencias_filtro_fechas'))
+      .hitTestable()
+      .evaluate()
+      .isNotEmpty) {
+    return;
+  }
+  await tester.tap(toggle.hitTestable());
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('FiltroIncidencias', () {
     test('los límites son el día local, con el último incluido', () {
@@ -368,6 +382,7 @@ void main() {
   }
 
   Future<void> elegir(WidgetTester tester, String key, String opcion) async {
+    await abrirFiltros(tester);
     await tester.tap(find.byKey(Key(key)));
     await tester.pumpAndSettle();
     await tester.tap(find.text(opcion).last);
@@ -496,6 +511,7 @@ void main() {
           ),
         ),
       );
+      await abrirFiltros(tester);
       final boton = find.byKey(const Key('incidencias_filtro_fechas'));
       expect(find.text('Cualquier fecha'), findsOneWidget);
 
@@ -548,6 +564,7 @@ void main() {
       await montar(tester, repo, const HomeScreen());
       expect(find.byKey(const Key('incidencias_error')), findsOneWidget);
       // Los filtros siguen disponibles.
+      await abrirFiltros(tester);
       expect(
         find.byKey(const Key('incidencias_filtro_estado')),
         findsOneWidget,

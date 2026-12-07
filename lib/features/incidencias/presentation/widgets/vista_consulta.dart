@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../presentacion/widgets/estado_vacio.dart';
+
 import '../providers/consulta_provider.dart';
 
 /// Estados comunes de una consulta que se actualiza deslizando: carga, error
@@ -74,41 +76,12 @@ class _Banner extends StatelessWidget {
 }
 
 /// Aviso a pantalla completa en el que también se puede deslizar.
-class AvisoDesplazable extends StatelessWidget {
+class AvisoDesplazable extends EstadoVacio {
   const AvisoDesplazable({
     super.key,
-    required this.icono,
-    required this.titulo,
-    required this.mensaje,
-    this.accion,
-  });
-
-  final IconData icono;
-  final String titulo;
-  final String mensaje;
-  final Widget? accion;
-
-  @override
-  Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
-      children: [
-        Icon(icono, size: 64, color: tema.colorScheme.outline),
-        const SizedBox(height: 16),
-        Text(
-          titulo,
-          textAlign: TextAlign.center,
-          style: tema.textTheme.titleMedium,
-        ),
-        const SizedBox(height: 8),
-        Text(mensaje, textAlign: TextAlign.center),
-        if (accion != null) ...[
-          const SizedBox(height: 16),
-          Center(child: accion),
-        ],
-      ],
-    );
-  }
+    required super.icono,
+    required super.titulo,
+    required super.mensaje,
+    super.accion,
+  }) : super(desplazable: true);
 }

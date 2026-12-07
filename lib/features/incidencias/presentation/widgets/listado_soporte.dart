@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../dominio/filtro_incidencias.dart';
 import '../../../../dominio/incidencia.dart';
+import '../../../../presentacion/widgets/estado_vacio.dart';
 import '../../domain/repositories/incidencias_repository.dart';
 import '../../domain/usecases/listar_incidencias_usecase.dart';
 import '../../domain/usecases/listar_laboratorios_usecase.dart';
@@ -80,6 +81,9 @@ class _BandejaSoporteState extends State<BandejaSoporte>
       children: [
         TabBar(
           controller: _tabs,
+          // Desplazables: «Mis incidencias» no se corta en pantallas angostas.
+          isScrollable: true,
+          tabAlignment: TabAlignment.center,
           tabs: const [
             Tab(key: Key('bandeja_todas'), text: 'Todas'),
             Tab(key: Key('bandeja_mias'), text: 'Mis incidencias'),
@@ -132,7 +136,7 @@ class _Seccion extends StatelessWidget {
               },
               tituloError: 'No se pudieron cargar las incidencias',
               contenido: (incidencias) => incidencias.isEmpty
-                  ? _Vacio(provider: provider)
+                  ? _vacio(provider)
                   : _Lista(
                       incidencias: incidencias,
                       alAbrir: alAbrir,
@@ -146,48 +150,47 @@ class _Seccion extends StatelessWidget {
   }
 }
 
-class _Vacio extends StatelessWidget {
-  const _Vacio({required this.provider});
-
-  final IncidenciasSoporteProvider provider;
-
-  @override
-  Widget build(BuildContext context) {
-    if (provider.filtro.vacio && provider.filtro.mias) {
-      return const AvisoDesplazable(
-        key: Key('mis_incidencias_vacio'),
-        icono: Icons.assignment_ind_outlined,
-        titulo: 'No tienes incidencias asignadas',
-        mensaje: 'Cuando tomes una, aparecerá aquí.',
-      );
-    }
-    if (provider.filtro.vacio && provider.filtro.historial) {
-      return const AvisoDesplazable(
-        key: Key('historial_vacio'),
-        icono: Icons.history,
-        titulo: 'Aún no has resuelto incidencias',
-        mensaje: 'Las que resuelvas aparecerán aquí como referencia.',
-      );
-    }
-    if (provider.filtro.vacio) {
-      return const AvisoDesplazable(
-        key: Key('incidencias_vacio'),
-        icono: Icons.inbox_outlined,
-        titulo: 'No hay incidencias reportadas',
-        mensaje: 'Cuando un alumno reporte una falla, aparecerá aquí.',
-      );
-    }
-    return AvisoDesplazable(
-      key: const Key('incidencias_sin_resultados'),
-      icono: Icons.search_off,
-      titulo: 'Sin resultados con estos filtros',
-      mensaje: 'Cambia los filtros para ver otras incidencias.',
-      accion: FilledButton.tonal(
-        onPressed: provider.limpiarFiltros,
-        child: const Text('Limpiar filtros'),
-      ),
+/// Sin incidencias: por sección, o porque los filtros no dejan ninguna.
+Widget _vacio(IncidenciasSoporteProvider provider) {
+  final filtro = provider.filtro;
+  if (filtro.vacio && filtro.mias) {
+    return const EstadoVacio(
+      key: Key('mis_incidencias_vacio'),
+      desplazable: true,
+      icono: Icons.assignment_ind_outlined,
+      titulo: 'No tienes incidencias asignadas',
+      mensaje: 'Cuando tomes una, aparecerá aquí.',
     );
   }
+  if (filtro.vacio && filtro.historial) {
+    return const EstadoVacio(
+      key: Key('historial_vacio'),
+      desplazable: true,
+      icono: Icons.history,
+      titulo: 'Aún no has resuelto incidencias',
+      mensaje: 'Las que resuelvas aparecerán aquí como referencia.',
+    );
+  }
+  if (filtro.vacio) {
+    return const EstadoVacio(
+      key: Key('incidencias_vacio'),
+      desplazable: true,
+      icono: Icons.inbox_outlined,
+      titulo: 'No hay incidencias reportadas',
+      mensaje: 'Cuando un alumno reporte una falla, aparecerá aquí.',
+    );
+  }
+  return EstadoVacio(
+    key: const Key('incidencias_sin_resultados'),
+    desplazable: true,
+    icono: Icons.search_off,
+    titulo: 'Sin resultados con estos filtros',
+    mensaje: 'Cambia los filtros para ver otras incidencias.',
+    accion: FilledButton.tonal(
+      onPressed: provider.limpiarFiltros,
+      child: const Text('Limpiar filtros'),
+    ),
+  );
 }
 
 class _Lista extends StatelessWidget {
@@ -206,9 +209,9 @@ class _Lista extends StatelessWidget {
     return ListView.separated(
       key: const Key('incidencias_lista'),
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
       itemCount: incidencias.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      separatorBuilder: (_, _) => const SizedBox(height: 6),
       itemBuilder: (context, index) => _IncidenciaCard(
         incidencia: incidencias[index],
         alAbrir: () => alAbrir(incidencias[index]),
@@ -233,38 +236,66 @@ class _IncidenciaCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final secundario = tema.textTheme.bodyMedium?.copyWith(
+      color: tema.colorScheme.onSurfaceVariant,
+    );
+    // Cada dato es su propio texto; los cortos comparten renglón cuando
+    // caben, así la tarjeta ocupa menos sin perder ninguno.
+    Widget renglon(List<Widget> datos) =>
+        Wrap(spacing: 16, runSpacing: 2, children: datos);
     return Card(
       key: ValueKey('incidencias_card_${incidencia.id}'),
-      child: ListTile(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
         onTap: alAbrir,
-        title: Text(
-          incidencia.folio,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Equipo: ${equipoDe(incidencia)}'),
-            Text('Laboratorio: ${laboratorioDe(incidencia)}'),
-            Text('Tipo: ${incidencia.tipo.etiqueta}'),
-            Text('Fecha: ${fechaHoraReporte(incidencia.fechaReporte)}'),
-            if (historial) ...[
-              if (incidencia.fechaResolucion case final fecha?)
-                Text('Resuelta: ${fechaHoraReporte(fecha)}'),
-              if (incidencia.solucion case final solucion?)
-                Text(
-                  'Solución: $solucion',
-                  key: ValueKey('historial_solucion_${incidencia.id}'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 12, 10),
+          child: DefaultTextStyle.merge(
+            style: secundario,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        incidencia.folio,
+                        style: tema.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    ChipEstado(estado: incidencia.estado),
+                  ],
                 ),
-            ] else if (incidencia.tecnicoId != null)
-              Text('Atiende: ${tecnicoDe(incidencia)}'),
-            ChipEstado(estado: incidencia.estado),
-          ],
+                renglon([
+                  Text('Equipo: ${equipoDe(incidencia)}'),
+                  Text('Laboratorio: ${laboratorioDe(incidencia)}'),
+                ]),
+                renglon([
+                  Text('Tipo: ${incidencia.tipo.etiqueta}'),
+                  Text('Fecha: ${fechaHoraReporte(incidencia.fechaReporte)}'),
+                  if (!historial && incidencia.tecnicoId != null)
+                    Text('Atiende: ${tecnicoDe(incidencia)}'),
+                  if (historial)
+                    if (incidencia.fechaResolucion case final fecha?)
+                      Text('Resuelta: ${fechaHoraReporte(fecha)}'),
+                ]),
+                if (historial)
+                  if (incidencia.solucion case final solucion?)
+                    Text(
+                      'Solución: $solucion',
+                      key: ValueKey('historial_solucion_${incidencia.id}'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+              ],
+            ),
+          ),
         ),
-        trailing: const Icon(Icons.chevron_right),
-        isThreeLine: true,
       ),
     );
   }

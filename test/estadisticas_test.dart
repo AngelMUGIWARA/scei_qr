@@ -625,9 +625,17 @@ void main() {
         matching: find.text(texto),
       );
       expect(en(0, 'Lab 1'), findsOneWidget);
-      expect(en(0, '8 · 4 / 1 / 3'), findsOneWidget);
+      expect(en(0, '8 en total'), findsOneWidget);
+      expect(
+        en(0, '4 pendientes · 1 en atención · 3 resueltas'),
+        findsOneWidget,
+      );
       expect(en(1, 'Sin laboratorio'), findsOneWidget);
-      expect(en(2, '2 · 1 / 1 / 0'), findsOneWidget);
+      expect(en(2, '2 en total'), findsOneWidget);
+      expect(
+        en(2, '1 pendiente · 1 en atención · 0 resueltas'),
+        findsOneWidget,
+      );
       double barra(int i) => tester
           .widget<FractionallySizedBox>(
             find.descendant(
@@ -647,6 +655,15 @@ void main() {
         ),
         findsNWidgets(2),
       );
+      // Cada segmento se dibuja con el alto de la barra.
+      for (final segmento in tester.renderObjectList<RenderBox>(
+        find.descendant(
+          of: find.byKey(const ValueKey('estadisticas_laboratorio_0')),
+          matching: find.byType(ColoredBox),
+        ),
+      )) {
+        expect(segmento.size.height, 16);
+      }
     });
 
     testWidgets('equipos con más incidencias y más usados', (tester) async {
