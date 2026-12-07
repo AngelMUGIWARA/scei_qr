@@ -20,7 +20,8 @@ void main() {
       final a = Ambiente.desde('prod', esRelease: true);
       expect(a, same(Ambiente.prod));
       expect(a.apiBase, startsWith('https://'));
-      expect(a.apiBase, Ambiente.apiBaseProdPendiente);
+      expect(a.apiBase, 'https://scei-qr.duckdns.org/api/v1');
+      expect(a.apiBase, Ambiente.apiBaseProd);
       expect(a.mostrarBanner, isFalse);
       expect(a.logsVerbosos, isFalse);
     });
@@ -74,7 +75,7 @@ void main() {
       );
       expect(
         AppConfig.resolverApiBaseUrl(Ambiente.prod),
-        Ambiente.apiBaseProdPendiente,
+        'https://scei-qr.duckdns.org/api/v1',
       );
     });
 
