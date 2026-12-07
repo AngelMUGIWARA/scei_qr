@@ -402,28 +402,12 @@ class _Tabla extends StatelessWidget {
                       ? Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              'En curso',
+                            _ChipEnCurso(
                               key: ValueKey('historial_uso_en_curso_${uso.id}'),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
                             ),
                             if (provider.puedeFinalizar) ...[
-                              const SizedBox(width: 4),
-                              TextButton(
-                                key: ValueKey(
-                                  'historial_uso_finalizar_${uso.id}',
-                                ),
-                                onPressed: provider.estaFinalizando(uso.id)
-                                    ? null
-                                    : () => _confirmarFinalizar(
-                                        context,
-                                        provider,
-                                        uso,
-                                      ),
-                                child: const Text('Finalizar'),
-                              ),
+                              const SizedBox(width: 12),
+                              _BotonFinalizar(provider: provider, uso: uso),
                             ],
                           ],
                         )
@@ -450,6 +434,70 @@ class _Tabla extends StatelessWidget {
               ],
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Estado "En curso", con el mismo estilo de chip que el estado de equipos e
+/// incidencias, en los colores del tema.
+class _ChipEnCurso extends StatelessWidget {
+  const _ChipEnCurso({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colores = Theme.of(context).colorScheme;
+    return Chip(
+      label: const Text('En curso'),
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      backgroundColor: colores.tertiaryContainer,
+      labelStyle: TextStyle(
+        color: colores.onTertiaryContainer,
+        fontWeight: FontWeight.w600,
+      ),
+      side: BorderSide.none,
+    );
+  }
+}
+
+/// HU-AL-04: acción de la fila. Mientras se envía muestra "Finalizando…".
+class _BotonFinalizar extends StatelessWidget {
+  const _BotonFinalizar({required this.provider, required this.uso});
+
+  final HistorialUsoProvider provider;
+  final Uso uso;
+
+  @override
+  Widget build(BuildContext context) {
+    final finalizando = provider.estaFinalizando(uso.id);
+    final alumno = uso.alumno?.nombre ?? 'Alumno ${uso.alumnoId}';
+    // MergeSemantics: el lector anuncia el tooltip junto con el botón.
+    return MergeSemantics(
+      child: Tooltip(
+        message: 'Finalizar uso de ${equipoDeUso(uso)} ($alumno)',
+        child: FilledButton.tonalIcon(
+          key: ValueKey('historial_uso_finalizar_${uso.id}'),
+          style: FilledButton.styleFrom(
+            // Compacto solo en horizontal: la densidad vertical compacta
+            // reduciría el área táctil a 40 dp; así se conservan 48 dp.
+            visualDensity: VisualDensity(
+              horizontal: VisualDensity.compact.horizontal,
+            ),
+            tapTargetSize: MaterialTapTargetSize.padded,
+          ),
+          onPressed: finalizando
+              ? null
+              : () => _confirmarFinalizar(context, provider, uso),
+          icon: finalizando
+              ? SizedBox.square(
+                  key: ValueKey('historial_uso_finalizando_${uso.id}'),
+                  dimension: 16,
+                  child: const CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.stop_circle_outlined),
+          label: Text(finalizando ? 'Finalizando…' : 'Finalizar'),
+        ),
       ),
     );
   }
@@ -533,7 +581,7 @@ Future<void> _confirmarFinalizar(
   Uso uso,
 ) async {
   final alumno = uso.alumno?.nombre ?? 'El alumno';
-  final equipo = uso.equipo?.identificador ?? 'Equipo ${uso.equipoId}';
+  final equipo = equipoDeUso(uso);
   final confirmado = await showDialog<bool>(
     context: context,
     builder: (dialogo) => AlertDialog(
