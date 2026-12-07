@@ -381,4 +381,60 @@ void main() {
       );
     });
   });
+
+  group('ListarEquiposScreen - botón Registrar equipo', () {
+    testWidgets('abre el registro y recarga la lista al volver', (
+      tester,
+    ) async {
+      final repo = await pumpPantalla(tester);
+
+      final fab = find.byKey(const Key('registrar_equipo_fab'));
+      expect(fab, findsOneWidget);
+      expect(
+        find.descendant(of: fab, matching: find.text('Registrar equipo')),
+        findsOneWidget,
+      );
+      final listadosAntes = repo.listados;
+
+      await tester.tap(fab);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('registrar_equipo_button')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Registrar equipo'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(repo.listados, greaterThan(listadosAntes));
+      expect(find.byKey(const Key('equipos_lista')), findsOneWidget);
+    });
+
+    testWidgets('los datos de la tarjeta no se recortan', (tester) async {
+      const largo =
+          'Edificio de Docencia 4, planta alta, segundo pasillo a la '
+          'derecha, junto al almacén de redes';
+      await pumpPantalla(
+        tester,
+        equipos: [
+          Equipo(
+            id: 1,
+            identificador: 'PC-001',
+            nombre: 'Equipo de laboratorio',
+            ubicacion: largo,
+            activo: true,
+          ),
+        ],
+      );
+
+      final texto = tester.widget<Text>(find.text('Ubicación: $largo'));
+      expect(texto.maxLines, isNull);
+      expect(texto.overflow, isNot(TextOverflow.ellipsis));
+    });
+  });
 }

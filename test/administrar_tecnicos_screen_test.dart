@@ -4,6 +4,8 @@ import 'package:scei_qr/features/usuarios/domain/usecases/cambiar_estado_tecnico
 import 'package:scei_qr/features/usuarios/domain/usecases/editar_tecnico_usecase.dart';
 import 'package:scei_qr/features/usuarios/domain/usecases/listar_tecnicos_usecase.dart';
 import 'package:scei_qr/features/usuarios/presentation/screens/administrar_tecnicos_screen.dart';
+import 'package:provider/provider.dart';
+import 'package:scei_qr/features/usuarios/domain/repositories/usuarios_repository.dart';
 
 import 'fakes_usuarios.dart';
 
@@ -208,6 +210,51 @@ void main() {
         tester.widget<Switch>(find.byKey(const Key('tecnico_switch_7'))).value,
         isTrue,
       );
+    });
+  });
+
+  group('AdministrarTecnicosScreen - botón Registrar técnico', () {
+    testWidgets('abre el registro y recarga la lista al volver', (
+      tester,
+    ) async {
+      final repo = FakeUsuariosRepository(tecnicos: tecnicosDePrueba());
+      // El registro lee el repositorio del contexto, como en la app.
+      await tester.pumpWidget(
+        Provider<UsuariosRepository>.value(value: repo, child: app(repo)),
+      );
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      final fab = find.byKey(const Key('registrar_tecnico_fab'));
+      expect(fab, findsOneWidget);
+      expect(
+        find.descendant(of: fab, matching: find.text('Registrar técnico')),
+        findsOneWidget,
+      );
+      final listadosAntes = repo.listarLlamadas;
+
+      await tester.tap(fab);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('registrar_tecnico_button')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Registrar técnico'),
+        ),
+        findsOneWidget,
+      );
+
+      // Se agrega un técnico mientras se está en el registro.
+      repo.tecnicos = [
+        ...repo.tecnicos,
+        tecnicoDePrueba(id: 9, nombreCompleto: 'Nora Ruiz', usuario: 'nruiz'),
+      ];
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(repo.listarLlamadas, greaterThan(listadosAntes));
+      expect(find.text('Nora Ruiz'), findsOneWidget);
     });
   });
 }

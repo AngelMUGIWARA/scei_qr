@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 import '../../../../dominio/filtro_supervision.dart';
 import '../../../../dominio/incidencia.dart';
 import '../../../../dominio/tecnico.dart';
+import '../../../../presentacion/widgets/chip_estado_activo.dart';
+import '../../../../presentacion/widgets/control_activo.dart';
 import '../../../incidencias/domain/repositories/supervision_repository.dart';
 import '../../domain/repositories/usuarios_repository.dart';
 import '../../domain/usecases/cambiar_estado_tecnico_usecase.dart';
@@ -13,6 +15,7 @@ import '../../domain/usecases/editar_tecnico_usecase.dart';
 import '../../domain/usecases/listar_tecnicos_usecase.dart';
 import '../providers/administrar_tecnicos_provider.dart';
 import 'editar_tecnico_screen.dart';
+import 'registrar_tecnico_screen.dart';
 
 class AdministrarTecnicosScreen extends StatelessWidget {
   const AdministrarTecnicosScreen({
@@ -131,6 +134,15 @@ class _AdministrarTecnicosViewState extends State<_AdministrarTecnicosView> {
     await context.read<AdministrarTecnicosProvider>().cargar();
   }
 
+  Future<void> _registrar() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const RegistrarTecnicoScreen()),
+    );
+    // Al volver del alta se recarga la lista para incluir la cuenta nueva.
+    if (!mounted) return;
+    await context.read<AdministrarTecnicosProvider>().cargar();
+  }
+
   /// HU-AD-03: `null` si no se pudo saber.
   Future<int?> _enAtencion(Tecnico tecnico) async {
     final contar = widget.contarEnAtencion;
@@ -195,6 +207,12 @@ class _AdministrarTecnicosViewState extends State<_AdministrarTecnicosView> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Administrar técnicos')),
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('registrar_tecnico_fab'),
+        onPressed: _registrar,
+        icon: const Icon(Icons.person_add_alt_1),
+        label: const Text('Registrar técnico'),
+      ),
       body: Column(
         children: [
           Padding(
@@ -299,7 +317,7 @@ class _AdministrarTecnicosViewState extends State<_AdministrarTecnicosView> {
     return RefreshIndicator(
       onRefresh: provider.cargar,
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
         itemCount: provider.tecnicos.length,
         separatorBuilder: (_, _) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
@@ -356,32 +374,33 @@ class _TecnicoTile extends StatelessWidget {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(tecnico.correo.isEmpty ? 'Sin correo' : tecnico.correo),
+            // El correo no tiene espacios: en vez de partirlo a media
+            // palabra se reduce lo justo para que quepa en una línea.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                tecnico.correo.isEmpty ? 'Sin correo' : tecnico.correo,
+                maxLines: 1,
+                softWrap: false,
+              ),
+            ),
             Text('Usuario: ${tecnico.usuario}'),
             const SizedBox(height: 4),
-            _EstadoChip(activo: tecnico.activo),
+            ChipEstadoActivo(activo: tecnico.activo),
           ],
         ),
         isThreeLine: true,
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (cambiando)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12),
-                child: SizedBox(
-                  key: Key('tecnico_estado_loading'),
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              )
-            else
-              Switch(
-                key: Key('tecnico_switch_${tecnico.id}'),
-                value: tecnico.activo,
-                onChanged: deshabilitado ? null : onCambiarEstado,
-              ),
+            ControlActivo(
+              switchKey: Key('tecnico_switch_${tecnico.id}'),
+              cargandoKey: const Key('tecnico_estado_loading'),
+              activo: tecnico.activo,
+              cargando: cambiando,
+              onChanged: deshabilitado ? null : onCambiarEstado,
+            ),
             IconButton(
               key: Key('tecnico_editar_${tecnico.id}'),
               tooltip: 'Editar técnico',
@@ -389,36 +408,6 @@ class _TecnicoTile extends StatelessWidget {
               onPressed: deshabilitado ? null : onEditar,
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _EstadoChip extends StatelessWidget {
-  const _EstadoChip({required this.activo});
-
-  final bool activo;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: activo
-            ? colorScheme.primaryContainer
-            : colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        activo ? 'Activo' : 'Inactivo',
-        style: TextStyle(
-          fontSize: 12,
-          color: activo
-              ? colorScheme.onPrimaryContainer
-              : colorScheme.onErrorContainer,
         ),
       ),
     );

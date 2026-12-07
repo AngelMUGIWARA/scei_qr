@@ -8,12 +8,10 @@ import '../../../../../presentacion/widgets/tarjeta_usuario.dart';
 import '../../../../alumnos/presentation/screens/gestion_alumnos_screen.dart';
 import '../../../../equipos/presentation/screens/gestionar_codigos_qr_screen.dart';
 import '../../../../equipos/presentation/screens/listar_equipos_screen.dart';
-import '../../../../equipos/presentation/screens/registrar_equipo_screen.dart';
 import '../../../../estadisticas/presentation/screens/estadisticas_screen.dart';
 import '../../../../exportacion/presentation/screens/exportar_reportes_screen.dart';
 import '../../../../incidencias/presentation/screens/supervision_incidencias_screen.dart';
 import '../../../../usuarios/presentation/screens/administrar_tecnicos_screen.dart';
-import '../../../../usuarios/presentation/screens/registrar_tecnico_screen.dart';
 import '../../../../usos/presentation/screens/historial_uso_screen.dart';
 import '../../providers/auth_provider.dart';
 import '../../rol_ui.dart';
@@ -52,28 +50,6 @@ class AdminHome extends StatelessWidget {
           MaterialPageRoute<void>(builder: (_) => const GestionAlumnosScreen()),
         ),
         seccion: personas,
-      ),
-      OpcionMenu(
-        titulo: 'Registrar técnico',
-        permiso: Permiso.administrarSoporte,
-        icono: Icons.person_add_alt_1,
-        alSeleccionar: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => const RegistrarTecnicoScreen(),
-          ),
-        ),
-        seccion: personas,
-      ),
-      OpcionMenu(
-        titulo: 'Registrar equipo',
-        permiso: Permiso.administrarEquipos,
-        icono: Icons.add_to_queue,
-        alSeleccionar: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => const RegistrarEquipoScreen(),
-          ),
-        ),
-        seccion: equipos,
       ),
       OpcionMenu(
         titulo: 'Administrar equipos',

@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:scei_qr/presentacion/widgets/encabezado_seccion.dart';
 import 'package:scei_qr/presentacion/widgets/tarjeta_usuario.dart';
 import 'package:scei_qr/presentacion/widgets/tile_menu.dart';
+import 'package:scei_qr/presentacion/widgets/chip_estado_activo.dart';
+import 'package:scei_qr/presentacion/widgets/control_activo.dart';
 
 Future<void> _montar(WidgetTester tester, Widget hijo) => tester.pumpWidget(
   MaterialApp(
@@ -121,6 +123,127 @@ void main() {
         matchesSemantics(label: 'Personas', isHeader: true),
       );
       semantica.dispose();
+    });
+  });
+
+  group('ControlActivo', () {
+    testWidgets('refleja el estado y avisa el nuevo valor al tocarlo', (
+      tester,
+    ) async {
+      bool? recibido;
+      await _montar(
+        tester,
+        ControlActivo(
+          switchKey: const Key('control'),
+          activo: true,
+          onChanged: (valor) => recibido = valor,
+        ),
+      );
+
+      final interruptor = find.byKey(const Key('control'));
+      expect(tester.widget<Switch>(interruptor).value, isTrue);
+
+      await tester.tap(interruptor);
+      await tester.pump();
+
+      expect(recibido, isFalse);
+    });
+
+    testWidgets('sin onChanged queda deshabilitado', (tester) async {
+      await _montar(
+        tester,
+        const ControlActivo(
+          switchKey: Key('control'),
+          activo: false,
+          onChanged: null,
+        ),
+      );
+
+      final interruptor = tester.widget<Switch>(
+        find.byKey(const Key('control')),
+      );
+      expect(interruptor.value, isFalse);
+      expect(interruptor.onChanged, isNull);
+    });
+
+    testWidgets('mientras carga muestra el progreso en vez del switch', (
+      tester,
+    ) async {
+      await _montar(
+        tester,
+        ControlActivo(
+          switchKey: const Key('control'),
+          cargandoKey: const Key('cargando'),
+          activo: true,
+          cargando: true,
+          onChanged: (_) {},
+        ),
+      );
+
+      expect(find.byKey(const Key('control')), findsNothing);
+      expect(find.byType(Switch), findsNothing);
+      expect(find.byKey(const Key('cargando')), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    });
+
+    testWidgets('con tooltip envuelve el switch en un Tooltip', (tester) async {
+      await _montar(
+        tester,
+        ControlActivo(
+          activo: true,
+          tooltip: 'Desactivar cuenta',
+          onChanged: (_) {},
+        ),
+      );
+
+      expect(find.byTooltip('Desactivar cuenta'), findsOneWidget);
+    });
+  });
+
+  group('ChipEstadoActivo', () {
+    testWidgets('dice Activo o Inactivo por defecto', (tester) async {
+      await _montar(tester, const ChipEstadoActivo(activo: true));
+      expect(find.text('Activo'), findsOneWidget);
+      expect(find.text('Inactivo'), findsNothing);
+
+      await _montar(tester, const ChipEstadoActivo(activo: false));
+      expect(find.text('Inactivo'), findsOneWidget);
+      expect(find.text('Activo'), findsNothing);
+    });
+
+    testWidgets('acepta etiquetas propias de cada pantalla', (tester) async {
+      const chip = ChipEstadoActivo(
+        activo: false,
+        etiquetaActivo: 'Activa',
+        etiquetaInactivo: 'Desactivada · historial conservado',
+      );
+      await _montar(tester, chip);
+      expect(find.text('Desactivada · historial conservado'), findsOneWidget);
+
+      await _montar(
+        tester,
+        const ChipEstadoActivo(activo: true, etiquetaActivo: 'Activa'),
+      );
+      expect(find.text('Activa'), findsOneWidget);
+    });
+
+    testWidgets('usa colores distintos para activo e inactivo', (tester) async {
+      Color? fondo(bool activo) {
+        final contenedor = tester.widget<Container>(
+          find.descendant(
+            of: find.byType(ChipEstadoActivo),
+            matching: find.byType(Container),
+          ),
+        );
+        return (contenedor.decoration! as BoxDecoration).color;
+      }
+
+      await _montar(tester, const ChipEstadoActivo(activo: true));
+      final activo = fondo(true);
+      await _montar(tester, const ChipEstadoActivo(activo: false));
+      final inactivo = fondo(false);
+
+      expect(activo, isNot(equals(inactivo)));
     });
   });
 }

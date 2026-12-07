@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../dominio/equipo.dart';
+import '../../../../presentacion/widgets/chip_estado_activo.dart';
+import '../../../../presentacion/widgets/control_activo.dart';
 import '../../domain/repositories/equipos_repository.dart';
 import '../../domain/usecases/cambiar_estado_equipo_usecase.dart';
 import '../../domain/usecases/listar_equipos_usecase.dart';
 import '../providers/listar_equipos_provider.dart';
 import 'detalle_equipo_screen.dart';
 import 'editar_equipo_screen.dart';
+import 'registrar_equipo_screen.dart';
 
 enum _FiltroEstado { todos, activos, inactivos }
 
@@ -78,6 +81,12 @@ class _ListarEquiposViewState extends State<_ListarEquiposView> {
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('registrar_equipo_fab'),
+        onPressed: () => _registrar(context, provider),
+        icon: const Icon(Icons.add_to_queue),
+        label: const Text('Registrar equipo'),
+      ),
       body: Column(
         children: [
           _Filtros(
@@ -141,7 +150,7 @@ class _ListarEquiposViewState extends State<_ListarEquiposView> {
               : 'Aún no hay equipos registrados',
           mensaje: provider.hayFiltros
               ? 'Ajusta la búsqueda o los filtros para ver más resultados.'
-              : 'Registra un equipo desde el panel de administración.',
+              : 'Usa el botón «Registrar equipo» para dar de alta el primero.',
           accion: provider.hayFiltros
               ? TextButton(
                   key: const Key('equipos_limpiar_filtros_vacio'),
@@ -160,7 +169,7 @@ class _ListarEquiposViewState extends State<_ListarEquiposView> {
     return ListView.separated(
       key: const Key('equipos_lista'),
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
       itemCount: provider.equipos.length,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
@@ -193,6 +202,18 @@ class _ListarEquiposViewState extends State<_ListarEquiposView> {
             DetalleEquipoScreen(equipoId: equipo.id, equipoInicial: equipo),
       ),
     );
+  }
+
+  Future<void> _registrar(
+    BuildContext context,
+    ListarEquiposProvider provider,
+  ) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const RegistrarEquipoScreen()),
+    );
+    // Al volver del alta se recarga la lista para incluir el equipo nuevo.
+    if (!mounted) return;
+    await provider.cargar(mostrarCarga: false);
   }
 
   Future<void> _abrirEditar(
@@ -413,6 +434,10 @@ class _EquipoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final secundario = textTheme.bodyMedium?.copyWith(
+      color: colorScheme.onSurfaceVariant,
+    );
     final laboratorio = (equipo.laboratorio ?? '').trim();
     final detalles = <String>[
       'Laboratorio: ${laboratorio.isEmpty ? 'Sin laboratorio' : laboratorio}',
@@ -422,75 +447,83 @@ class _EquipoCard extends StatelessWidget {
 
     return Card(
       key: ValueKey('equipo_card_${equipo.id}'),
-      child: ListTile(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
         // HU-AD-06: la tarjeta abre el detalle (visualización del QR).
         onTap: onAbrirDetalle,
-        leading: CircleAvatar(
-          backgroundColor: equipo.activo
-              ? colorScheme.primaryContainer
-              : colorScheme.surfaceContainerHighest,
-          child: Icon(
-            Icons.computer,
-            color: equipo.activo
-                ? colorScheme.onPrimaryContainer
-                : colorScheme.onSurfaceVariant,
-          ),
-        ),
-        title: Text(
-          equipo.identificador,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (equipo.nombreVisible != equipo.identificador)
-              Text(equipo.nombreVisible),
-            for (final detalle in detalles)
-              Text(detalle, maxLines: 1, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: 4),
-            Chip(
-              key: ValueKey('equipo_estado_${equipo.id}'),
-              visualDensity: VisualDensity.compact,
-              label: Text(equipo.activo ? 'Activo' : 'Inactivo'),
-              backgroundColor: equipo.activo
-                  ? Colors.green.withValues(alpha: 0.15)
-                  : colorScheme.surfaceContainerHighest,
-              labelStyle: TextStyle(
-                color: equipo.activo
-                    ? Colors.green.shade800
-                    : colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: equipo.activo
+                          ? colorScheme.primaryContainer
+                          : colorScheme.surfaceContainerHighest,
+                      child: Icon(
+                        Icons.computer,
+                        color: equipo.activo
+                            ? colorScheme.onPrimaryContainer
+                            : colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    // El texto usa todo el ancho y se ajusta en varias
+                    // líneas: ningún dato se corta.
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            equipo.identificador,
+                            style: textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          if (equipo.nombreVisible != equipo.identificador)
+                            Text(equipo.nombreVisible, style: secundario),
+                          for (final detalle in detalles)
+                            Text(detalle, style: secundario),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              side: BorderSide.none,
-            ),
-          ],
-        ),
-        isThreeLine: true,
-        trailing: procesando
-            ? const SizedBox(
-                height: 24,
-                width: 24,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : Wrap(
-                spacing: 0,
+              Row(
                 children: [
-                  IconButton(
-                    key: ValueKey('equipo_editar_${equipo.id}'),
-                    tooltip: 'Editar equipo',
-                    onPressed: onEditar,
-                    icon: const Icon(Icons.edit_outlined),
+                  ChipEstadoActivo(
+                    key: ValueKey('equipo_estado_${equipo.id}'),
+                    activo: equipo.activo,
                   ),
-                  IconButton(
-                    key: ValueKey('equipo_cambiar_estado_${equipo.id}'),
+                  const Spacer(),
+                  ControlActivo(
+                    switchKey: ValueKey('equipo_cambiar_estado_${equipo.id}'),
+                    activo: equipo.activo,
+                    cargando: procesando,
                     tooltip: equipo.activo
                         ? 'Dar de baja equipo'
                         : 'Reactivar equipo',
-                    onPressed: onCambiarEstado,
-                    icon: Icon(equipo.activo ? Icons.block : Icons.restore),
+                    // La pantalla decide el nuevo estado y pide confirmación.
+                    onChanged: (_) => onCambiarEstado(),
                   ),
+                  if (!procesando)
+                    IconButton(
+                      key: ValueKey('equipo_editar_${equipo.id}'),
+                      tooltip: 'Editar equipo',
+                      onPressed: onEditar,
+                      icon: const Icon(Icons.edit_outlined),
+                    ),
                 ],
               ),
+            ],
+          ),
+        ),
       ),
     );
   }
