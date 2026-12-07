@@ -138,9 +138,6 @@ void main() {
       await tester.tap(find.byKey(const Key('escaneo_confirmar_uso')));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('confirmar_uso_confirmar')));
-      await tester.pumpAndSettle();
-
       expect(find.byKey(const Key('confirmar_uso_registrado')), findsOneWidget);
       expect(requests, hasLength(1));
 
@@ -169,9 +166,6 @@ void main() {
       await tester.pump();
 
       await tester.tap(find.byKey(const Key('escaneo_confirmar_uso')));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const Key('confirmar_uso_confirmar')));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('confirmar_uso_pendiente')), findsOneWidget);

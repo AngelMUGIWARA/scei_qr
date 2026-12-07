@@ -87,30 +87,12 @@ Future<FakeColaUsosPendientes> _pantalla(
 
 void main() {
   group('ConfirmarUsoScreen — HU-AL-03', () {
-    testWidgets('pide confirmación antes de guardar y muestra el equipo', (
-      tester,
-    ) async {
-      final repo = _FakeUsosRepository(uso: usoRegistrado);
-      await _pantalla(tester, repo);
-
-      expect(
-        find.byKey(const Key('confirmar_uso_confirmando')),
-        findsOneWidget,
-      );
-      expect(find.text('Equipo identificado'), findsOneWidget);
-      expect(find.text('LAB-PC-001'), findsOneWidget);
-      expect(find.text('Ubicación: Fila A, Mesa 3'), findsOneWidget);
-      expect(find.byKey(const Key('confirmar_uso_confirmar')), findsOneWidget);
-      expect(repo.tokens, isEmpty);
-    });
-
     testWidgets('al confirmar guarda y muestra la confirmación visual', (
       tester,
     ) async {
       final repo = _FakeUsosRepository(uso: usoRegistrado);
       await _pantalla(tester, repo);
 
-      await tester.tap(find.byKey(const Key('confirmar_uso_confirmar')));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('confirmar_uso_registrado')), findsOneWidget);
@@ -129,7 +111,6 @@ void main() {
       final repo = _FakeUsosRepository(error: const NetworkException());
       final cola = await _pantalla(tester, repo);
 
-      await tester.tap(find.byKey(const Key('confirmar_uso_confirmar')));
       await tester.pumpAndSettle();
 
       expect(
@@ -174,6 +155,10 @@ void main() {
       );
       addTearDown(sincronizacion.dispose);
       await sincronizacion.cambiarAlumno(9);
+      // La red vuelve justo después del primer intento.
+      repo.alEnviar = () {
+        if (repo.tokens.isNotEmpty) repo.error = null;
+      };
       await tester.pumpWidget(
         ChangeNotifierProvider.value(
           value: sincronizacion,
@@ -191,11 +176,6 @@ void main() {
         ),
       );
 
-      // La red vuelve justo después del primer intento.
-      repo.alEnviar = () {
-        if (repo.tokens.isNotEmpty) repo.error = null;
-      };
-      await tester.tap(find.byKey(const Key('confirmar_uso_confirmar')));
       await tester.pumpAndSettle();
 
       expect(repo.tokens, hasLength(2));
@@ -251,8 +231,6 @@ void main() {
       );
       await tester.tap(find.text('abrir'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('confirmar_uso_confirmar')));
-      await tester.pumpAndSettle();
       expect(find.byKey(const Key('confirmar_uso_pendiente')), findsOneWidget);
 
       repo.error = const ConflictException('El equipo ya está en uso.');
@@ -280,7 +258,6 @@ void main() {
       );
       await _pantalla(tester, repo);
 
-      await tester.tap(find.byKey(const Key('confirmar_uso_confirmar')));
       await tester.pumpAndSettle();
 
       expect(

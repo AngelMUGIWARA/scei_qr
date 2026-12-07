@@ -103,6 +103,9 @@ class _FakeUsosRepository implements UsosRepository {
 
   final List<String> tokens = [];
 
+  /// Si existe, `iniciarUso` la lanza (sin red, conflicto…).
+  Object? error;
+
   @override
   Future<Uso> iniciarUso(
     String qrToken, {
@@ -110,6 +113,7 @@ class _FakeUsosRepository implements UsosRepository {
     String? idempotencyKey,
   }) async {
     tokens.add(qrToken);
+    if (error != null) throw error!;
     return Uso(
       id: 1,
       alumnoId: 1,
@@ -200,6 +204,60 @@ Future<void> _pantalla(
     ),
   );
   await tester.pump(); // iniciar() resuelve el permiso
+}
+
+/// Inicio → escaneo, como lo abre el home del alumno. Devuelve el
+/// repositorio de usos para revisar qué se envió.
+Future<_FakeUsosRepository> _pantallaDesdeInicio(
+  WidgetTester tester, {
+  required _CamaraFake camara,
+  Object? errorAlRegistrar,
+}) async {
+  final usosRepo = _FakeUsosRepository()..error = errorAlRegistrar;
+  final registrar = RegistrarUsoUseCase(
+    usosRepo,
+    FakeColaUsosPendientes(),
+    sesionAlumno,
+  );
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          key: const Key('inicio_fake'),
+          body: TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => EscanearQrScreen(
+                  validarQrUseCase: ValidarQrUseCase(
+                    _FakeEquiposRepository(equipo: equipo),
+                  ),
+                  registrarUsoUseCase: registrar,
+                  permisoCamara: _FakePermisoCamara(concedido: true),
+                  camaraBuilder: camara.construir,
+                ),
+              ),
+            ),
+            child: const Text('abrir escaneo'),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('abrir escaneo'));
+  await tester.pumpAndSettle();
+
+  camara.onDetectado!('token-valido');
+  await tester.pump();
+  await tester.pump();
+  return usosRepo;
+}
+
+/// El inicio quedó visible y es la única ruta de la pila.
+void _soloQuedaElInicio(WidgetTester tester) {
+  expect(find.byKey(const Key('inicio_fake')), findsOneWidget);
+  expect(find.byType(EscanearQrScreen), findsNothing);
+  final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+  expect(navigator.canPop(), isFalse);
 }
 
 void main() {
@@ -379,9 +437,37 @@ void main() {
       );
     });
 
-    testWidgets('"Confirmar uso" abre la pantalla de confirmación (HU-AL-03)', (
-      tester,
-    ) async {
+    testWidgets('pide confirmación antes de guardar y muestra el equipo '
+        '(HU-AL-03)', (tester) async {
+      final repo = _FakeEquiposRepository(equipo: equipo);
+      final usosRepo = _FakeUsosRepository();
+      final camara = _CamaraFake();
+
+      await _pantalla(
+        tester,
+        repo: repo,
+        permiso: _FakePermisoCamara(concedido: true),
+        camara: camara,
+        registrarUsoUseCase: RegistrarUsoUseCase(
+          usosRepo,
+          FakeColaUsosPendientes(),
+          sesionAlumno,
+        ),
+      );
+
+      camara.onDetectado!('token-valido');
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Equipo identificado'), findsOneWidget);
+      expect(find.text('LT-101'), findsOneWidget);
+      expect(find.text('Ubicación: Lab de redes'), findsOneWidget);
+      expect(find.byKey(const Key('escaneo_confirmar_uso')), findsOneWidget);
+      expect(usosRepo.tokens, isEmpty);
+    });
+
+    testWidgets('"Confirmar uso" es la única confirmación: avisa la fecha y '
+        'hora y al tocarlo registra (HU-AL-03)', (tester) async {
       final repo = _FakeEquiposRepository(equipo: equipo);
       final usosRepo = _FakeUsosRepository();
       final permiso = _FakePermisoCamara(concedido: true);
@@ -403,15 +489,76 @@ void main() {
       await tester.pump();
       await tester.pump();
 
+      expect(
+        find.text('Se registrará tu uso con la fecha y hora actual.'),
+        findsOneWidget,
+      );
+      expect(usosRepo.tokens, isEmpty);
+
       await tester.tap(find.byKey(const Key('escaneo_confirmar_uso')));
       await tester.pumpAndSettle();
 
-      expect(
-        find.byKey(const Key('confirmar_uso_confirmando')),
-        findsOneWidget,
+      expect(find.byKey(const Key('confirmar_uso_registrado')), findsOneWidget);
+      expect(find.text('Uso registrado'), findsOneWidget);
+      expect(usosRepo.tokens, ['token-valido']);
+      // Sin una segunda confirmación ni la pantalla de escaneo detrás.
+      expect(find.byKey(const Key('confirmar_uso_confirmar')), findsNothing);
+      expect(find.byType(EscanearQrScreen), findsNothing);
+    });
+  });
+
+  group('EscanearQrScreen — HU-AL-03 (regreso al inicio)', () {
+    testWidgets('"Listo" regresa al inicio sin el escaneo en la pila', (
+      tester,
+    ) async {
+      final camara = _CamaraFake();
+      final usosRepo = await _pantallaDesdeInicio(tester, camara: camara);
+
+      await tester.tap(find.byKey(const Key('escaneo_confirmar_uso')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('confirmar_uso_registrado')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('confirmar_uso_listo')));
+      await tester.pumpAndSettle();
+
+      _soloQuedaElInicio(tester);
+      expect(usosRepo.tokens, hasLength(1));
+    });
+
+    testWidgets('"Entendido" (sin conexión) regresa al inicio', (tester) async {
+      final camara = _CamaraFake();
+      await _pantallaDesdeInicio(
+        tester,
+        camara: camara,
+        errorAlRegistrar: const NetworkException(),
       );
-      expect(find.text('Confirmar uso'), findsWidgets);
-      expect(usosRepo.tokens, isEmpty);
+
+      await tester.tap(find.byKey(const Key('escaneo_confirmar_uso')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('confirmar_uso_pendiente')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('confirmar_uso_pendiente_listo')));
+      await tester.pumpAndSettle();
+
+      _soloQuedaElInicio(tester);
+    });
+
+    testWidgets('"Volver" (uso duplicado) regresa al inicio', (tester) async {
+      final camara = _CamaraFake();
+      await _pantallaDesdeInicio(
+        tester,
+        camara: camara,
+        errorAlRegistrar: const ConflictException('Ya tienes un uso activo.'),
+      );
+
+      await tester.tap(find.byKey(const Key('escaneo_confirmar_uso')));
+      await tester.pumpAndSettle();
+      expect(find.text('Ya tienes un uso activo.'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('confirmar_uso_volver')));
+      await tester.pumpAndSettle();
+
+      _soloQuedaElInicio(tester);
     });
   });
 
