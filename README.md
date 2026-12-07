@@ -116,8 +116,12 @@ flutter run --dart-define=AMBIENTE=dev
 Release de producción:
 
 ```powershell
-flutter build apk --release --dart-define=AMBIENTE=prod
+flutter build apk --release --obfuscate --split-debug-info=build/symbols --dart-define=AMBIENTE=prod
 ```
+
+Requisitos del release (ninguno se versiona): `android/key.properties`, el
+keystore al que apunta y `android/app/google-services.json`. El proceso completo
+está en `docs/manual-firma-empaquetado.md`.
 
 Para probar contra el servidor de producción **sin** generar un APK firmado (no
 requiere `android/key.properties`) basta con compilar en debug con el ambiente
