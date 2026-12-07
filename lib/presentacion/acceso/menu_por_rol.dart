@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../dominio/permiso.dart';
 import '../../dominio/regla_acceso.dart';
 import '../../dominio/sesion.dart';
+import '../widgets/encabezado_seccion.dart';
+import '../widgets/tile_menu.dart';
 
 class OpcionMenu {
   const OpcionMenu({
@@ -10,12 +12,17 @@ class OpcionMenu {
     required this.permiso,
     required this.icono,
     required this.alSeleccionar,
+    this.seccion,
   });
 
   final String titulo;
   final Permiso permiso;
   final IconData icono;
   final VoidCallback alSeleccionar;
+
+  /// Encabezado bajo el que se agrupa la opción en [MenuPorRol]. Solo es
+  /// presentación: no influye en [opcionesPermitidas].
+  final String? seccion;
 }
 
 List<OpcionMenu> opcionesPermitidas({
@@ -63,18 +70,36 @@ class MenuPorRol extends StatelessWidget {
       );
     }
 
-    return ListView.separated(
-      itemCount: visibles.length,
-      separatorBuilder: (_, _) => const Divider(height: 1),
-      itemBuilder: (context, index) {
-        final opcion = visibles[index];
-        return ListTile(
-          leading: Icon(opcion.icono),
-          title: Text(opcion.titulo),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: opcion.alSeleccionar,
-        );
-      },
+    // Sin secciones: lista plana, como antes.
+    if (visibles.every((opcion) => opcion.seccion == null)) {
+      return ListView.separated(
+        itemCount: visibles.length,
+        separatorBuilder: (_, _) => const Divider(height: 1),
+        itemBuilder: (context, index) => _tile(visibles[index]),
+      );
+    }
+
+    // Con secciones: encabezados fijos en el orden en que aparecen, sin
+    // perder el orden de las opciones dentro de cada una.
+    final secciones = <String?, List<OpcionMenu>>{};
+    for (final opcion in visibles) {
+      secciones.putIfAbsent(opcion.seccion, () => []).add(opcion);
+    }
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 16),
+      children: [
+        for (final MapEntry(key: seccion, value: grupo)
+            in secciones.entries) ...[
+          if (seccion != null) EncabezadoSeccion(titulo: seccion),
+          for (final opcion in grupo) _tile(opcion),
+        ],
+      ],
     );
   }
+
+  Widget _tile(OpcionMenu opcion) => TileMenu(
+    icono: opcion.icono,
+    titulo: opcion.titulo,
+    alSeleccionar: opcion.alSeleccionar,
+  );
 }

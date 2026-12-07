@@ -5,6 +5,9 @@ import '../../../../../dominio/permiso.dart';
 import '../../../../../dominio/regla_acceso.dart';
 import '../../../../../dominio/sesion.dart';
 import '../../../../../presentacion/acceso/ruta_protegida.dart';
+import '../../../../../presentacion/widgets/encabezado_seccion.dart';
+import '../../../../../presentacion/widgets/tarjeta_usuario.dart';
+import '../../../../../presentacion/widgets/tile_menu.dart';
 import '../../../../escaneo/presentation/screens/escanear_qr_screen.dart';
 import '../../../../incidencias/presentation/screens/mis_reportes_screen.dart';
 import '../../../../usos/presentation/screens/mis_registros_screen.dart';
@@ -24,61 +27,48 @@ class AlumnoHome extends StatelessWidget {
     final Sesion session = context.watch<AuthProvider>().session!;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Alumno'),
-        actions: [
-          const BotonCerrarSesion(),
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Center(child: Text(session.nombreCompleto)),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Alumno')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.person),
-              title: Text(session.nombreCompleto),
-              subtitle: Text('${session.rol.etiqueta} · ${session.username}'),
-            ),
+          TarjetaUsuario(
+            nombre: session.nombreCompleto,
+            rol: session.rol.etiqueta,
+            usuario: session.username,
+            accion: const BotonCerrarSesion(),
           ),
           // HU-AL-03: registros sin conexión y su reintento.
           const UsosPendientesCard(),
           // HU-AL-04: uso activo con el botón "Finalizar uso".
           const UsoActivoCard(),
           const SizedBox(height: 8),
-          const Text(
-            '¿Qué quieres hacer?',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
+          const EncabezadoSeccion(titulo: '¿Qué quieres hacer?'),
           // HU-AL-02: escaneo del QR del equipo.
-          ListTile(
+          TileMenu(
             key: const Key('alumno_escanear_qr'),
-            leading: const Icon(Icons.qr_code_scanner),
-            title: const Text('Escanear código QR'),
-            subtitle: const Text('Identifica el equipo con su código'),
-            onTap: () => Navigator.of(context).push(
+            icono: Icons.qr_code_scanner,
+            titulo: 'Escanear código QR',
+            subtitulo: 'Identifica el equipo con su código',
+            alSeleccionar: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const EscanearQrScreen()),
             ),
           ),
-          ListTile(
+          TileMenu(
             key: const Key('alumno_registrar_uso'),
-            leading: const Icon(Icons.computer),
-            title: const Text('Registrar uso de un equipo'),
-            subtitle: const Text('Escanea el QR y confirma el registro'),
-            onTap: () => Navigator.of(context).push(
+            icono: Icons.computer,
+            titulo: 'Registrar uso de un equipo',
+            subtitulo: 'Escanea el QR y confirma el registro',
+            alSeleccionar: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const EscanearQrScreen()),
             ),
           ),
           // HU-AL-05: historial de uso.
-          ListTile(
+          TileMenu(
             key: const Key('alumno_mis_registros'),
-            leading: const Icon(Icons.history),
-            title: const Text('Consultar mis registros'),
-            subtitle: const Text('Equipos que has utilizado'),
-            onTap: () => Navigator.of(context).push(
+            icono: Icons.history,
+            titulo: 'Consultar mis registros',
+            subtitulo: 'Equipos que has utilizado',
+            alSeleccionar: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (context) {
                   final sesion = context.watch<AuthProvider>().session;
@@ -96,12 +86,12 @@ class AlumnoHome extends StatelessWidget {
           // con el permiso correspondiente, como el resto del menú.
           if (ReglaAcceso.validar(session.rol, Permiso.reportarIncidencia) ==
               null)
-            ListTile(
+            TileMenu(
               key: const Key('alumno_reportar_incidencia'),
-              leading: const Icon(Icons.report_problem_outlined),
-              title: const Text('Reportar incidencia'),
-              subtitle: const Text('Reporta una falla en la computadora'),
-              onTap: () {
+              icono: Icons.report_problem_outlined,
+              titulo: 'Reportar incidencia',
+              subtitulo: 'Reporta una falla en la computadora',
+              alSeleccionar: () {
                 // La pantalla de reporte requiere un equipo ya identificado.
                 // Desde el home se llega primero al escaneo; la pantalla de
                 // reporte se abre desde allí con el equipo resuelto.
@@ -117,12 +107,12 @@ class AlumnoHome extends StatelessWidget {
           // HU-AL-07: seguimiento de los reportes enviados.
           if (ReglaAcceso.validar(session.rol, Permiso.consultarMisReportes) ==
               null)
-            ListTile(
+            TileMenu(
               key: const Key('alumno_mis_reportes'),
-              leading: const Icon(Icons.assignment_outlined),
-              title: const Text('Mis reportes'),
-              subtitle: const Text('Consulta el estado de tus incidencias'),
-              onTap: () =>
+              icono: Icons.assignment_outlined,
+              titulo: 'Mis reportes',
+              subtitulo: 'Consulta el estado de tus incidencias',
+              alSeleccionar: () =>
                   Navigator.of(context).push(MisReportesScreen.ruta()),
             ),
         ],

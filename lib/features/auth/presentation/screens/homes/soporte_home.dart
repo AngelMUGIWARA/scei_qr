@@ -43,8 +43,19 @@ class SoporteHome extends StatelessWidget {
               ),
             ),
           ),
-          const BotonCerrarSesion(),
         ],
+        // Cerrar sesión con etiqueta visible, en una franja propia de la
+        // barra para no recortar el título.
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(44),
+          child: Padding(
+            padding: EdgeInsets.only(right: 8, bottom: 4),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: BotonCerrarSesion(),
+            ),
+          ),
+        ),
       ),
       body: RutaProtegida(
         sesion: session,
