@@ -244,15 +244,14 @@ void main() {
     });
   });
 
-  // HU-AL-04 -------------------------------------------------------------
-
   Map<String, dynamic> cuerpoFinalizado() => {
     ...cuerpoUso(),
     'fin': '2026-11-08T17:05:00.000Z',
     'estado': 'FINALIZADO',
   };
 
-  group('HttpUsosDataSource.misRegistros — HU-AL-04', () {
+  // HU-AL-05 -------------------------------------------------------------
+  group('HttpUsosDataSource.misRegistros — HU-AL-05', () {
     test('GET /usos/mis-registros con Bearer devuelve la lista', () async {
       final client = MockClient((request) async {
         expect(request.method, 'GET');
@@ -310,6 +309,7 @@ void main() {
     });
   });
 
+  // HU-AL-04 -------------------------------------------------------------
   group('HttpUsosDataSource.finalizarUso — HU-AL-04', () {
     test('PATCH /usos/{id}/finalizar devuelve el uso con fin', () async {
       final client = MockClient((request) async {
