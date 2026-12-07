@@ -1051,7 +1051,7 @@ void main() {
 
       expect(repo.finalizados, [2]);
       expect(repo.filtros.length, consultas + 1);
-      expect(find.text('Uso finalizado'), findsOneWidget);
+      expect(find.text('Uso de PC-A1 finalizado'), findsOneWidget);
       expect(boton(2), findsNothing);
       expect(
         find.byKey(const ValueKey('historial_uso_en_curso_2')),
@@ -1097,7 +1097,7 @@ void main() {
 
       expect(find.text(const NetworkException().message), findsOneWidget);
       expect(repo.filtros.length, consultas);
-      expect(tester.widget<TextButton>(boton(2)).onPressed, isNotNull);
+      expect(tester.widget<FilledButton>(boton(2)).onPressed, isNotNull);
     });
 
     testWidgets('mientras se envía no se puede volver a tocar', (tester) async {
@@ -1113,10 +1113,117 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(tester.widget<TextButton>(boton(2)).onPressed, isNull);
+      expect(tester.widget<FilledButton>(boton(2)).onPressed, isNull);
       respuesta.complete(_uso(2));
       await tester.pumpAndSettle();
       expect(repo.finalizados, [2]);
+    });
+
+    testWidgets('mientras se envía muestra "Finalizando…" con spinner', (
+      tester,
+    ) async {
+      final repo = _Historial([_uso(2, duracion: null)]);
+      final respuesta = Completer<Uso>();
+      repo.alFinalizar = (_) => respuesta.future;
+      await montar(tester, repo, const HistorialUsoScreen());
+      final spinner = find.byKey(const ValueKey('historial_uso_finalizando_2'));
+
+      expect(
+        find.descendant(of: boton(2), matching: find.text('Finalizar')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: boton(2),
+          matching: find.byIcon(Icons.stop_circle_outlined),
+        ),
+        findsOneWidget,
+      );
+      expect(spinner, findsNothing);
+
+      await tocar(tester, boton(2));
+      await tester.tap(
+        find.byKey(const Key('historial_uso_finalizar_aceptar')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(
+        find.descendant(of: boton(2), matching: find.text('Finalizando…')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: spinner,
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.stop_circle_outlined), findsNothing);
+
+      // Falla: vuelve a su estado normal.
+      respuesta.completeError(const NetworkException());
+      await tester.pumpAndSettle();
+      expect(spinner, findsNothing);
+      expect(
+        find.descendant(of: boton(2), matching: find.text('Finalizar')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('el botón dice a qué uso afecta (tooltip y lector)', (
+      tester,
+    ) async {
+      final semantica = tester.ensureSemantics();
+      final repo = _Historial([_uso(2, duracion: null)]);
+      await montar(tester, repo, const HistorialUsoScreen());
+      const mensaje = 'Finalizar uso de PC-A1 (Ana Núñez)';
+
+      expect(find.byTooltip(mensaje), findsOneWidget);
+      expect(
+        tester.getSemantics(boton(2)),
+        isSemantics(
+          label: 'Finalizar',
+          tooltip: mensaje,
+          isButton: true,
+          isEnabled: true,
+        ),
+      );
+      semantica.dispose();
+    });
+
+    testWidgets('es compacto pero con área táctil de 48 dp', (tester) async {
+      final repo = _Historial([_uso(2, duracion: null)]);
+      await montar(tester, repo, const HistorialUsoScreen());
+
+      final tamano = tester.getSize(boton(2));
+      expect(tamano.height, greaterThanOrEqualTo(48));
+      expect(tamano.width, greaterThanOrEqualTo(48));
+      final estilo = tester.widget<FilledButton>(boton(2)).style!;
+      expect(estilo.tapTargetSize, MaterialTapTargetSize.padded);
+      expect(
+        estilo.visualDensity!.horizontal,
+        VisualDensity.compact.horizontal,
+      );
+    });
+
+    testWidgets('"En curso" es un chip separado del botón', (tester) async {
+      final repo = _Historial([_uso(2, duracion: null)]);
+      await montar(tester, repo, const HistorialUsoScreen());
+      final chip = find.byKey(const ValueKey('historial_uso_en_curso_2'));
+
+      expect(
+        find.descendant(of: chip, matching: find.byType(Chip)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: chip, matching: find.text('En curso')),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(boton(2)).dx - tester.getTopRight(chip).dx,
+        greaterThanOrEqualTo(12),
+      );
     });
 
     testWidgets('dice cómo terminó si no lo finalizó el alumno', (
@@ -1150,6 +1257,32 @@ void main() {
       expect(p.puedeFinalizar, isFalse);
       expect(await p.finalizarUso(_uso(2)), 'No se pudo finalizar el uso.');
       expect(repo.finalizados, isEmpty);
+    });
+
+    test('el mensaje de éxito nombra el equipo', () async {
+      final repo = _Historial([_uso(2, duracion: null)]);
+      final p = HistorialUsoProvider(
+        consultar: ConsultarHistorialUsoUseCase(repo),
+        listarEquipos: ListarEquiposUseCase(_Equipos()),
+        finalizar: FinalizarUsoAdminUseCase(repo),
+      );
+      addTearDown(p.dispose);
+      await p.cargar();
+
+      expect(await p.finalizarUso(_uso(2)), 'Uso de PC-A1 finalizado');
+      expect(repo.finalizados, [2]);
+      expect(p.estaFinalizando(2), isFalse);
+
+      // Sin el detalle del equipo, se nombra por su id.
+      final sinDetalle = Uso(
+        id: 3,
+        alumnoId: 50,
+        equipoId: 7,
+        inicio: DateTime.utc(2026, 3, 10, 9),
+        estado: EstadoUso.activo,
+      );
+      repo.alFinalizar = (_) async => sinDetalle;
+      expect(await p.finalizarUso(sinDetalle), 'Uso de Equipo 7 finalizado');
     });
 
     test('un error inesperado no deja el uso bloqueado', () async {

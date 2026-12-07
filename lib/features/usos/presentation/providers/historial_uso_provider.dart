@@ -8,6 +8,10 @@ import '../../domain/pagina_historial_uso.dart';
 import '../../domain/usecases/consultar_historial_uso_usecase.dart';
 import '../../domain/usecases/finalizar_uso_admin_usecase.dart';
 
+/// Cómo se nombra el equipo de un uso en mensajes y etiquetas.
+String equipoDeUso(Uso uso) =>
+    uso.equipo?.identificador ?? 'Equipo ${uso.equipoId}';
+
 /// Filtro vigente, compartido con la consulta.
 class _Filtro {
   _Filtro(this.valor);
@@ -60,7 +64,7 @@ class HistorialUsoProvider extends ConsultaProvider<PaginaHistorialUso> {
     var recargar = true;
     try {
       await finalizar(uso.id);
-      mensaje = 'Uso finalizado';
+      mensaje = 'Uso de ${equipoDeUso(uso)} finalizado';
     } on ConflictException catch (error) {
       // Ya lo había cerrado el alumno, otro administrador o el sistema.
       mensaje = error.message;
