@@ -105,7 +105,7 @@ distingue mayúsculas).
 | Ambiente | API base | Banner | Logs verbosos |
 |----------|----------|--------|---------------|
 | `dev` | `http://localhost:3000/api/v1` (con `adb reverse`) | "DEV" | Sí |
-| `prod` | HTTPS — **PENDIENTE** (`https://pendiente.example/api/v1`) | No | No |
+| `prod` | `https://scei-qr.duckdns.org/api/v1` (EC2 + Caddy + DuckDNS) | No | No |
 
 Desarrollo:
 
@@ -117,6 +117,14 @@ Release de producción:
 
 ```powershell
 flutter build apk --release --dart-define=AMBIENTE=prod
+```
+
+Para probar contra el servidor de producción **sin** generar un APK firmado (no
+requiere `android/key.properties`) basta con compilar en debug con el ambiente
+`prod`:
+
+```powershell
+flutter run --dart-define=AMBIENTE=prod
 ```
 
 Reglas:

@@ -572,7 +572,7 @@ La app abre sin el banner "DEV". El inicio de sesión muestra el mensaje de erro
 
 | Pendiente | Detalle |
 |---|---|
-| **URL de producción** | Hoy es el valor temporal `https://pendiente.example/api/v1`. Falta definir dónde correrá el servidor (con HTTPS y dominio o subdominio). Mientras tanto, el APK se construye y se instala, pero el inicio de sesión no puede conectar. |
+| **URL de producción** | Definida: `https://scei-qr.duckdns.org/api/v1` (EC2 + Caddy + DuckDNS, certificado Let's Encrypt). El APK se construye con `--dart-define=AMBIENTE=prod` y el inicio de sesión conecta al servidor real. |
 | **APK final** | Al definir la URL, se reconstruye el APK con ella, se repite la verificación de la sección 8 de una pasada, y se registra su hash definitivo. |
 | **Hash del APK** | El último calculado fue `ef6f8cdbbf1224cf90c61587ddf2ec45afb953ae2c822cfa85b6d05dfb04297d` (build con `allowBackup="false"`). No es el definitivo: cambia con cada compilación, y el del APK final se registra aquí al terminarlo. |
 | **Nombre visible e icono** | El nombre de la app se cambió de `scei_qr` a "SCEI QR". El icono sigue siendo el predeterminado de Flutter; un icono propio queda como mejora futura. |
