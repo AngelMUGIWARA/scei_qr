@@ -3,6 +3,7 @@
 - **Proyecto:** Sistema móvil para el control de uso e incidencias de equipos de cómputo mediante códigos QR (`scei_qr`)
 - **Equipo:** SCEI QR · UTEZ
 - **Fecha:** 30 de noviembre de 2026
+- **Actualizado:** 07/12/2026
 - **Alcance:** cómo se construye, firma, valida e instala el APK de release de nuestra app, paso a paso y con la evidencia de lo que hicimos.
 
 ---
@@ -20,7 +21,7 @@
 | Ofuscación del código Dart | Sí (`--obfuscate --split-debug-info`) |
 | Entregable | APK universal firmado (`app-release.apk`) |
 | Probado en | Teléfono Android físico (Android 16, API 36), instalado por USB |
-| Pendiente | URL real del servidor de producción (ver sección 10) |
+| Producción | URL de producción definida (ver sección 10); APK final construido y validado el 07/12/2026 (secciones 7 y 8.4) |
 
 Orden de lo que se hizo, cada paso como un issue con su rama, su PR y su revisión:
 
@@ -45,6 +46,24 @@ Orden de lo que se hizo, cada paso como un issue con su rama, su PR y su revisi�
 | Dispositivo de prueba | Teléfono físico Android 16 (API 36), conectado por USB con depuración activada |
 
 Para ver la ruta de Java que usa Flutter se ejecuta `flutter doctor -v` y se busca la línea `Java binary at: ...`. En nuestra máquina es `C:\Program Files\Android\Android Studio1\jbr\bin\`. En esa misma carpeta está `keytool.exe`. Las herramientas `aapt` y `apksigner` están en `...\Android\sdk\build-tools\36.0.0\`.
+
+**Archivos que deben estar en la computadora del custodio antes de compilar el release.** Ninguno se versiona:
+
+| Archivo | Para qué sirve |
+|---|---|
+| Keystore (`upload-keystore.jks`) | Firma del release (sección 4). |
+| `android/key.properties` | Datos del keystore para Gradle (sección 4.4). |
+| `android/app/google-services.json` | Configuración de Firebase para las notificaciones push. Se descarga del proyecto de Firebase `sceiqr`, app Android `mx.edu.utez.sceiqr` (ver `README.md`). Está ignorado por Git (`android/.gitignore`). |
+
+`android/app/build.gradle.kts` aplica el plugin `com.google.gms.google-services` solo si el archivo existe. Sin él, la app compila y funciona, pero **sin notificaciones push**, y el build no avisa. Por eso se comprueba antes de compilar:
+
+```text
+findstr "project_id package_name" android\app\google-services.json
+```
+
+Deben aparecer el proyecto `sceiqr` y el paquete `mx.edu.utez.sceiqr`. Si el comando dice que no encuentra el archivo, hay que descargarlo antes de generar el release.
+
+**Memoria de Gradle.** El `android/gradle.properties` del proyecto trae `org.gradle.jvmargs=-Xmx8G ...`, el valor de la plantilla de Flutter (hasta 8 GB para el proceso de Gradle). En la laptop del custodio ese valor hizo que el daemon de Gradle se cayera, así que la memoria se limitó a 2 GB en el `gradle.properties` del usuario, sin editar el del proyecto (ver Anexo A).
 
 ---
 
@@ -329,10 +348,11 @@ La huella SHA-256 es **idéntica** a la del keystore (`keytool`, Figura 6), comp
 
 | Elemento | Dónde está | Reglas |
 |---|---|---|
-| `upload-keystore.jks` (la llave privada) | Carpeta privada `C:\Users\Milca\keys\scei-qr\`, fuera del repositorio | Nunca va al repo, a un chat ni a una herramienta de IA. Solo la custodia quien genera los releases. Respaldo en un lugar privado y distinto (por confirmar por el equipo). |
+| `upload-keystore.jks` (la llave privada) | Carpeta privada `C:\Users\Milca\keys\scei-qr\`, fuera del repositorio | Nunca va al repo, a un chat ni a una herramienta de IA. Solo la custodia quien genera los releases. Respaldo en un lugar privado y distinto, confirmado el 07/12/2026. |
 | Contraseña del keystore y de la llave | Gestor de contraseñas del custodio | Es la misma para el almacén y la llave. No se escribe en archivos del repo ni en mensajes. |
 | `android/key.properties` | Solo en la computadora del custodio | Ignorado por Git (`android/.gitignore`). Contiene las contraseñas en texto plano, por eso nunca se comparte ni se sube. |
 | `android/key.properties.example` | En el repositorio | Plantilla con valores de ejemplo, sin secretos. |
+| `android/app/google-services.json` | Solo en la computadora del custodio (y de quien quiera probar las notificaciones en debug) | Viene de Firebase (proyecto `sceiqr`, app `mx.edu.utez.sceiqr`). Ignorado por Git (`android/.gitignore`). Debe estar antes de compilar el release; sin él, la app compila pero no recibe notificaciones push. Sus identificadores quedan dentro del APK (sección 8.3). |
 | `build/symbols` | Carpeta de build del custodio | Se necesita para decodificar errores de una app ofuscada. No se sube al repo (`build/` está ignorado). Se conserva una copia por cada versión entregada. |
 | APK entregado y su hash SHA-256 | Carpeta de entrega y este manual | El hash permite comprobar que el archivo no cambió. |
 
@@ -375,13 +395,15 @@ Construimos las tres variantes con las mismas banderas (ofuscado, `AMBIENTE=prod
 | Archivo | Bytes | Tamaño (Flutter) |
 |---|---|---|
 | APK universal sin ofuscar | 69,537,480 | 66.3 MB |
-| **APK universal ofuscado (entregable)** | 66,358,984 | 63.3 MB |
+| **APK universal ofuscado (entregable del 30/11)** | 66,358,984 | 63.3 MB |
 | APK `armeabi-v7a` | 20,071,822 | 19.1 MB |
 | APK `arm64-v8a` | 24,546,078 | 23.4 MB |
 | APK `x86_64` | 27,020,060 | 25.8 MB |
 | AAB | 58,320,151 | 55.6 MB |
 
 *Los tamaños son los reportados por Flutter y por `dir` el 30 de noviembre de 2026; las "MB" de Flutter son MiB.*
+
+El APK final del 07/12/2026 (71,807,623 bytes) está en la sección 7.
 
 Observaciones:
 
@@ -425,6 +447,19 @@ flutter build appbundle --release --obfuscate --split-debug-info=build/symbols -
 
 El primer build de release tardó unos 6 minutos (compilación inicial de Gradle). Los siguientes tardaron entre 2 y 4 minutos.
 
+**R8 y reducción de recursos.** En release, el plugin de Gradle de Flutter activa por defecto `isMinifyEnabled` (R8) e `isShrinkResources`, con las reglas estándar de Android (`proguard-android-optimize.txt`) y las de Flutter (`flutter_proguard_rules.pro`). Nuestro `android/app/build.gradle.kts` no los cambia y no agrega reglas propias: el proyecto no tiene `proguard-rules.pro`. R8 reduce y ofusca el código Java/Kotlin del APK; `--obfuscate` hace lo mismo con el código Dart.
+
+**Build del APK final (07/12/2026).** Se ejecutó el comando de arriba, con la memoria de Gradle limitada a 2 GB (sección 1):
+
+| Dato | Valor |
+|---|---|
+| Duración | 499.8 s (unos 8 min 20 s) |
+| Archivo | `build\entrega\app-release.apk` |
+| Tamaño | 71,807,623 bytes (68.5 MB según Flutter) |
+| SHA-256 | `7e1319516a7e149344c3c7a33750b9599ed4de5478b616eddb11f1d56a7c9a31` |
+
+En la medición del 30 de noviembre (sección 6), el APK universal ofuscado pesaba 66,358,984 bytes (63.3 MB).
+
 Mensajes que aparecen y no son errores:
 
 - `WARNING: A restricted method in java.lang.System has been called`: aviso de Java 25 al ejecutar Gradle y `apksigner`. No afecta el resultado.
@@ -434,7 +469,7 @@ Mensajes que aparecen y no son errores:
 
 ## 8. Validación: que el release no exponga nada
 
-Se revisó el APK final con estos controles (los comandos se ejecutaron en `cmd`, sobre `build\entrega\app-release.apk`; `%AAPT%` es la ruta a `aapt.exe`).
+Se revisó el APK con estos controles (los comandos se ejecutaron en `cmd`, sobre `build\entrega\app-release.apk`; `%AAPT%` es la ruta a `aapt.exe`). Las salidas de esta sección y de 8.1 son de la validación del **30 de noviembre de 2026**, sobre el APK de entonces. La validación del **APK final (07/12/2026)** repitió los mismos controles y está en la sección 8.4.
 
 | # | Qué se revisa | Resultado |
 |---|---|---|
@@ -524,8 +559,24 @@ Es decir, el release rechaza cualquier conexión sin cifrar, y esto se suma a la
 
 ### 8.3 Hallazgos aceptados
 
-- **La URL de dev está dentro del binario.** Una búsqueda de `localhost:3000` y `10.0.2.2` encuentra coincidencias en `libapp.so` (las tres arquitecturas del APK universal). Son la configuración de `dev` y la lista de hosts permitidos para `http`, compilados aunque el ambiente en uso sea `prod`. No son secretos (son direcciones locales), así que se acepta. Una mejora posible sería excluirlos del binario de producción.
+- **La URL de dev está dentro del binario.** Una búsqueda de `localhost:3000` y `10.0.2.2` encuentra coincidencias en `libapp.so` (las tres arquitecturas del APK universal); en el APK final del 07/12/2026 siguen apareciendo. Son la configuración de `dev` y la lista de hosts permitidos para `http`, compilados aunque el ambiente en uso sea `prod`. No son secretos (son direcciones locales), así que se acepta. Una mejora posible sería excluirlos del binario de producción.
+- **La configuración de Firebase está dentro de la app.** El plugin `google-services` convierte `google-services.json` en recursos de Android, así que el APK final contiene los identificadores públicos del proyecto y de la app de Firebase (`project_id`, `google_app_id`, `gcm_defaultSenderId`, `google_api_key` y `google_storage_bucket`, en `resources.arsc`). Es lo normal en cualquier app que usa Firebase: no son secretos ni dan acceso de administrador, y no es una cuenta de servicio ni una llave privada. Se acepta.
 - **Aviso de DWARF.** Informativo (sección 7). No requiere acción.
+
+### 8.4 Validación del APK final (07/12/2026)
+
+Se repitieron los controles sobre el APK final, `build\entrega\app-release.apk` (71,807,623 bytes), con SHA-256 `7e1319516a7e149344c3c7a33750b9599ed4de5478b616eddb11f1d56a7c9a31`. **Resultado: todos los controles son correctos.**
+
+| Control | Resultado en el APK final |
+|---|---|
+| Firma (`apksigner verify --verbose --print-certs`) | Esquema v2 verificado; v1, v3, v3.1 y v4 en `false` (suficiente con `minSdk` 24). 1 firmante, `CN=Milca Torres, OU=Desarrollo de Software, O=UTEZ, L=Emiliano Zapata, ST=Morelos, C=MX`, RSA de 2048 bits. SHA-256 del certificado `86e0aa6a98db7fc5cd5a69f65e6686cd7b2c13f237bc92091c16e7d89ab1f4a6`, idéntica a la del keystore (sección 4.6). |
+| Paquete y versión (`aapt dump badging`) | `mx.edu.utez.sceiqr`, `versionCode` 1, `versionName` 1.0.0. No aparece `application-debuggable`. |
+| Archivos sensibles en el APK | Sin `.jks`, `.keystore`, `.env`, `key.properties`, `.pem` ni `.p12`. |
+| Cadenas sensibles en los archivos extraídos | Sin `Password123`, `JWT_SECRET`, `BEGIN PRIVATE` ni `storePassword`. |
+| Ofuscación | `LoggerSeguro` no aparece en las `.so`. |
+| Manifest | `allowBackup` = `0x0`; no aparece `usesCleartextTraffic`. |
+| App instalada (`adb uninstall` + `adb install`: `Success`) | `flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]`, sin `DEBUGGABLE` ni `ALLOW_BACKUP`. `run-as` responde `package not debuggable`. Permisos concedidos: `POST_NOTIFICATIONS` y `CAMERA`. |
+| Prueba funcional contra producción | Con el teléfono sin túnel (`adb reverse --remove-all` previo) y datos de prueba: inicio de sesión de alumno y de soporte, un flujo de alumno, uno de soporte y la llegada de una notificación push. Todo funcionó. |
 
 ---
 
@@ -556,11 +607,11 @@ adb shell dumpsys package mx.edu.utez.sceiqr | findstr /i "versionName versionCo
 
 También se puede copiar el APK al teléfono e instalarlo desde el administrador de archivos, habilitando antes "instalar apps de orígenes desconocidos" para esa aplicación. Android o Google Play Protect pueden advertir que la app no está verificada, porque está firmada con un certificado propio y no viene de Google Play.
 
-La app abre sin el banner "DEV". El inicio de sesión muestra el mensaje de error de conexión, que es el comportamiento esperado mientras la URL de producción siga siendo el valor temporal (sección 10).
+La app abre sin el banner "DEV". En la primera apertura después de una instalación limpia, Android 13 o superior pide el permiso de notificaciones: hay que tocar **"Permitir"**, o la app no mostrará las notificaciones push. Con el APK final, el inicio de sesión funciona contra el servidor de producción (sección 8.4).
 
 <img src="img/20-app-instalada-login.png" alt="App instalada: pantalla de inicio de sesión" width="240">
 
-*Figura 13. SCEI QR instalada y abierta (release, `prod`), sin banner DEV. El error de conexión es esperado con la URL temporal.*
+*Figura 13. SCEI QR instalada y abierta (release, `prod`), sin banner DEV. La conexión con el servidor de producción se comprueba en la sección 8.4.*
 
 <img src="img/21-info-aplicacion.png" alt="Información de la aplicación en Ajustes" width="240">
 
@@ -570,14 +621,14 @@ La app abre sin el banner "DEV". El inicio de sesión muestra el mensaje de erro
 
 ## 10. Estado y pendientes
 
-| Pendiente | Detalle |
-|---|---|
-| **URL de producción** | Definida: `https://scei-qr.duckdns.org/api/v1` (EC2 + Caddy + DuckDNS, certificado Let's Encrypt). El APK se construye con `--dart-define=AMBIENTE=prod` y el inicio de sesión conecta al servidor real. |
-| **APK final** | Al definir la URL, se reconstruye el APK con ella, se repite la verificación de la sección 8 de una pasada, y se registra su hash definitivo. |
-| **Hash del APK** | El último calculado fue `ef6f8cdbbf1224cf90c61587ddf2ec45afb953ae2c822cfa85b6d05dfb04297d` (build con `allowBackup="false"`). No es el definitivo: cambia con cada compilación, y el del APK final se registra aquí al terminarlo. |
-| **Nombre visible e icono** | El nombre de la app se cambió de `scei_qr` a "SCEI QR". El icono sigue siendo el predeterminado de Flutter; un icono propio queda como mejora futura. |
-| **Custodia** | Confirmar el respaldo del keystore y quién más del equipo conoce su ubicación (sección 5). |
-| **Dev dentro del binario** | Opcional: excluir la configuración de `dev` del binario de producción. |
+| Pendiente | Detalle                                                                                                                                                                                                   |
+|---|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **URL de producción** | Definida: `https://scei-qr.duckdns.org/api/v1` (EC2 + Caddy + DuckDNS, certificado Let's Encrypt). El APK se construye con `--dart-define=AMBIENTE=prod` y el inicio de sesión conecta al servidor real.  |
+| **APK final** | Hecho: construido y validado el 07/12/2026 con la URL de producción (secciones 7 y 8.4).                                                                                                                  |
+| **Hash del APK** | Definitivo: `7e1319516a7e149344c3c7a33750b9599ed4de5478b616eddb11f1d56a7c9a31` (`build\entrega\app-release.apk`, 71,807,623 bytes). Si se vuelve a compilar, el hash cambia y hay que registrar el nuevo. |
+| **Nombre visible e icono** | El nombre de la app se cambió de `scei_qr` a "SCEI QR". El icono sigue siendo el predeterminado de Flutter; un icono propio queda como mejora futura.                                                     |
+| **Custodia** | Hecho: respaldo del keystore confirmado el 07/12/2026 (sección 5). |
+| **Dev dentro del binario** | Opcional: excluir la configuración de `dev` del binario de producción.                                                                                                                                    |
 
 ---
 
@@ -594,6 +645,8 @@ La app abre sin el banner "DEV". El inicio de sesión muestra el mensaje de erro
 | La instalación falla porque la firma no coincide | Desinstalar la versión anterior: `adb uninstall mx.edu.utez.sceiqr`. |
 | `git status` muestra archivos de `linux/`, `macos/` o `windows/` modificados | Son archivos generados cuyos finales de línea cambian. Se restauran con `git restore linux/flutter macos/Flutter windows/flutter`. No se agregan al commit. |
 | `git status` muestra `android/build/` sin rastrear | Es salida de compilación. No se agrega al commit. |
+| `Gradle build daemon disappeared unexpectedly` | Gradle se quedó sin memoria: el proyecto pide hasta 8 GB (`-Xmx8G`, valor de plantilla). Sin editar el archivo del proyecto, limitar la memoria en `%USERPROFILE%\.gradle\gradle.properties` (en PowerShell, `$env:USERPROFILE\.gradle\gradle.properties`) con la línea `org.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=1G`. Después, dentro de `android`, ejecutar `.\gradlew --stop`, cerrar programas pesados y volver a compilar. |
+| La app no recibe notificaciones push | Falta `android/app/google-services.json` al compilar (la app compila igual, sin avisar). Comprobar con `findstr "project_id package_name" android\app\google-services.json` y recompilar. En Android 13 o superior, revisar también que se haya permitido el permiso de notificaciones. |
 | Release con `AMBIENTE=dev` | No es el flujo soportado: el release de `dev` no puede conectarse a un servidor `http`, porque la configuración de red de release lo bloquea. |
 
 ## Anexo B. Referencia rápida (flujo completo)
@@ -602,6 +655,7 @@ La app abre sin el banner "DEV". El inicio de sesión muestra el mensaje de erro
 1. Cambios en una rama:       issue -> rama -> commit -> PR -> revisión -> merge
 2. Keystore (una sola vez):   keytool -genkey ... (fuera del repo)
 3. android/key.properties:    copiar de key.properties.example y completar
+   google-services.json:      findstr "project_id package_name" android\app\google-services.json
 4. Release:                   flutter build apk --release --obfuscate --split-debug-info=build/symbols --dart-define=AMBIENTE=prod
 5. Firma:                     apksigner verify --verbose --print-certs app-release.apk
 6. Hash:                      certutil -hashfile app-release.apk SHA256

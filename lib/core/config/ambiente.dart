@@ -2,7 +2,7 @@
 //
 // Selección en tiempo de compilación:
 //   flutter run --dart-define=AMBIENTE=dev
-//   flutter build apk --release --dart-define=AMBIENTE=prod
+//   flutter build apk --release --obfuscate --split-debug-info=build/symbols --dart-define=AMBIENTE=prod
 
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart' show Color, Colors;
