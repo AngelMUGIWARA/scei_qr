@@ -2,14 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../dominio/equipo.dart';
+import '../../../../presentacion/widgets/boton_editar.dart';
+import '../../../../presentacion/widgets/chip_estado_activo.dart';
+import '../../../../presentacion/widgets/control_activo.dart';
+import '../../../../presentacion/widgets/estado_vacio.dart';
+import '../../../../presentacion/widgets/filtro_estado_activo.dart';
+import '../../../../presentacion/widgets/panel_filtros.dart';
 import '../../domain/repositories/equipos_repository.dart';
 import '../../domain/usecases/cambiar_estado_equipo_usecase.dart';
 import '../../domain/usecases/listar_equipos_usecase.dart';
 import '../providers/listar_equipos_provider.dart';
 import 'detalle_equipo_screen.dart';
 import 'editar_equipo_screen.dart';
-
-enum _FiltroEstado { todos, activos, inactivos }
+import 'registrar_equipo_screen.dart';
 
 class ListarEquiposScreen extends StatelessWidget {
   const ListarEquiposScreen({
@@ -78,6 +83,12 @@ class _ListarEquiposViewState extends State<_ListarEquiposView> {
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('registrar_equipo_fab'),
+        onPressed: () => _registrar(context, provider),
+        icon: const Icon(Icons.add_to_queue),
+        label: const Text('Registrar equipo'),
+      ),
       body: Column(
         children: [
           _Filtros(
@@ -114,53 +125,50 @@ class _ListarEquiposViewState extends State<_ListarEquiposView> {
     }
 
     if (provider.hayError && provider.equipos.isEmpty) {
-      return _scrollable(
-        _EstadoVacio(
-          key: const Key('equipos_error'),
-          icono: Icons.cloud_off,
-          titulo: 'No se pudieron cargar los equipos',
-          mensaje:
-              provider.errorMessage ??
-              'Revisa tu conexión e inténtalo de nuevo.',
-          accion: FilledButton.tonal(
-            key: const Key('equipos_reintentar'),
-            onPressed: () => provider.cargar(),
-            child: const Text('Reintentar'),
-          ),
+      return EstadoVacio(
+        key: const Key('equipos_error'),
+        desplazable: true,
+        icono: Icons.cloud_off,
+        titulo: 'No se pudieron cargar los equipos',
+        mensaje:
+            provider.errorMessage ?? 'Revisa tu conexión e inténtalo de nuevo.',
+        accion: FilledButton.tonal(
+          key: const Key('equipos_reintentar'),
+          onPressed: () => provider.cargar(),
+          child: const Text('Reintentar'),
         ),
       );
     }
 
     if (provider.equipos.isEmpty) {
-      return _scrollable(
-        _EstadoVacio(
-          key: const Key('equipos_vacio'),
-          icono: provider.hayFiltros ? Icons.search_off : Icons.devices_other,
-          titulo: provider.hayFiltros
-              ? 'No hay equipos que coincidan'
-              : 'Aún no hay equipos registrados',
-          mensaje: provider.hayFiltros
-              ? 'Ajusta la búsqueda o los filtros para ver más resultados.'
-              : 'Registra un equipo desde el panel de administración.',
-          accion: provider.hayFiltros
-              ? TextButton(
-                  key: const Key('equipos_limpiar_filtros_vacio'),
-                  onPressed: () {
-                    _busquedaController.clear();
-                    _ubicacionController.clear();
-                    provider.limpiarFiltros();
-                  },
-                  child: const Text('Limpiar filtros'),
-                )
-              : null,
-        ),
+      return EstadoVacio(
+        key: const Key('equipos_vacio'),
+        desplazable: true,
+        icono: provider.hayFiltros ? Icons.search_off : Icons.devices_other,
+        titulo: provider.hayFiltros
+            ? 'No hay equipos que coincidan'
+            : 'Aún no hay equipos registrados',
+        mensaje: provider.hayFiltros
+            ? 'Ajusta la búsqueda o los filtros para ver más resultados.'
+            : 'Usa el botón «Registrar equipo» para dar de alta el primero.',
+        accion: provider.hayFiltros
+            ? TextButton(
+                key: const Key('equipos_limpiar_filtros_vacio'),
+                onPressed: () {
+                  _busquedaController.clear();
+                  _ubicacionController.clear();
+                  provider.limpiarFiltros();
+                },
+                child: const Text('Limpiar filtros'),
+              )
+            : null,
       );
     }
 
     return ListView.separated(
       key: const Key('equipos_lista'),
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
       itemCount: provider.equipos.length,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
@@ -193,6 +201,18 @@ class _ListarEquiposViewState extends State<_ListarEquiposView> {
             DetalleEquipoScreen(equipoId: equipo.id, equipoInicial: equipo),
       ),
     );
+  }
+
+  Future<void> _registrar(
+    BuildContext context,
+    ListarEquiposProvider provider,
+  ) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const RegistrarEquipoScreen()),
+    );
+    // Al volver del alta se recarga la lista para incluir el equipo nuevo.
+    if (!mounted) return;
+    await provider.cargar(mostrarCarga: false);
   }
 
   Future<void> _abrirEditar(
@@ -278,16 +298,10 @@ class _Filtros extends StatelessWidget {
   final TextEditingController ubicacionController;
   final ListarEquiposProvider provider;
 
-  _FiltroEstado get _filtroSeleccionado {
-    final activo = provider.activo;
-    if (activo == null) return _FiltroEstado.todos;
-    return activo ? _FiltroEstado.activos : _FiltroEstado.inactivos;
-  }
-
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -312,83 +326,79 @@ class _Filtros extends StatelessWidget {
             ),
             onChanged: provider.actualizarBusqueda,
           ),
-          const SizedBox(height: 8),
-          TextField(
-            key: const Key('equipos_ubicacion_field'),
-            controller: ubicacionController,
-            textInputAction: TextInputAction.search,
-            decoration: const InputDecoration(
-              labelText: 'Filtrar por ubicación',
-              prefixIcon: Icon(Icons.place_outlined),
-              border: OutlineInputBorder(),
-              isDense: true,
-            ),
-            onChanged: provider.actualizarUbicacion,
-          ),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<String?>(
-            key: const Key('equipos_laboratorio_filtro'),
-            initialValue: provider.laboratorio,
-            isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Laboratorio',
-              prefixIcon: Icon(Icons.science_outlined),
-              border: OutlineInputBorder(),
-              isDense: true,
-            ),
-            items: [
-              const DropdownMenuItem(value: null, child: Text('Todos')),
-              for (final laboratorio in provider.laboratorios)
-                DropdownMenuItem(
-                  value: laboratorio,
-                  child: Text(laboratorio, overflow: TextOverflow.ellipsis),
-                ),
-              if (provider.haySinLaboratorio)
-                const DropdownMenuItem(
-                  value: ListarEquiposProvider.sinLaboratorio,
-                  child: Text('Sin laboratorio'),
+          const SizedBox(height: 4),
+          PanelFiltros(
+            botonKey: const Key('equipos_filtros_toggle'),
+            activos: [
+              provider.ubicacion.trim().isNotEmpty,
+              provider.laboratorio != null,
+              provider.activo != null,
+            ].where((activo) => activo).length,
+            acciones: [
+              if (provider.hayFiltros)
+                TextButton(
+                  key: const Key('equipos_limpiar_filtros'),
+                  onPressed: () {
+                    busquedaController.clear();
+                    ubicacionController.clear();
+                    provider.limpiarFiltros();
+                  },
+                  child: const Text('Limpiar filtros'),
                 ),
             ],
-            onChanged: provider.actualizarLaboratorio,
-          ),
-          const SizedBox(height: 8),
-          SegmentedButton<_FiltroEstado>(
-            key: const Key('equipos_estado_filtro'),
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: _FiltroEstado.todos, label: Text('Todos')),
-              ButtonSegment(
-                value: _FiltroEstado.activos,
-                label: Text('Activos'),
-              ),
-              ButtonSegment(
-                value: _FiltroEstado.inactivos,
-                label: Text('Inactivos'),
-              ),
-            ],
-            selected: {_filtroSeleccionado},
-            onSelectionChanged: (seleccion) {
-              final valor = seleccion.first;
-              provider.actualizarEstado(switch (valor) {
-                _FiltroEstado.todos => null,
-                _FiltroEstado.activos => true,
-                _FiltroEstado.inactivos => false,
-              });
-            },
-          ),
-          if (provider.hayFiltros)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                key: const Key('equipos_limpiar_filtros'),
-                onPressed: () {
-                  busquedaController.clear();
-                  ubicacionController.clear();
-                  provider.limpiarFiltros();
-                },
-                child: const Text('Limpiar filtros'),
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  key: const Key('equipos_ubicacion_field'),
+                  controller: ubicacionController,
+                  textInputAction: TextInputAction.search,
+                  decoration: const InputDecoration(
+                    labelText: 'Filtrar por ubicación',
+                    prefixIcon: Icon(Icons.place_outlined),
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  onChanged: provider.actualizarUbicacion,
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String?>(
+                  key: const Key('equipos_laboratorio_filtro'),
+                  initialValue: provider.laboratorio,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Laboratorio',
+                    prefixIcon: Icon(Icons.science_outlined),
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('Todos')),
+                    for (final laboratorio in provider.laboratorios)
+                      DropdownMenuItem(
+                        value: laboratorio,
+                        child: Text(
+                          laboratorio,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    if (provider.haySinLaboratorio)
+                      const DropdownMenuItem(
+                        value: ListarEquiposProvider.sinLaboratorio,
+                        child: Text('Sin laboratorio'),
+                      ),
+                  ],
+                  onChanged: provider.actualizarLaboratorio,
+                ),
+                const SizedBox(height: 8),
+                FiltroEstadoActivo(
+                  key: const Key('equipos_estado_filtro'),
+                  activo: provider.activo,
+                  alCambiar: provider.actualizarEstado,
+                ),
+              ],
             ),
+          ),
         ],
       ),
     );
@@ -413,6 +423,10 @@ class _EquipoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final secundario = textTheme.bodyMedium?.copyWith(
+      color: colorScheme.onSurfaceVariant,
+    );
     final laboratorio = (equipo.laboratorio ?? '').trim();
     final detalles = <String>[
       'Laboratorio: ${laboratorio.isEmpty ? 'Sin laboratorio' : laboratorio}',
@@ -422,75 +436,82 @@ class _EquipoCard extends StatelessWidget {
 
     return Card(
       key: ValueKey('equipo_card_${equipo.id}'),
-      child: ListTile(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
         // HU-AD-06: la tarjeta abre el detalle (visualización del QR).
         onTap: onAbrirDetalle,
-        leading: CircleAvatar(
-          backgroundColor: equipo.activo
-              ? colorScheme.primaryContainer
-              : colorScheme.surfaceContainerHighest,
-          child: Icon(
-            Icons.computer,
-            color: equipo.activo
-                ? colorScheme.onPrimaryContainer
-                : colorScheme.onSurfaceVariant,
-          ),
-        ),
-        title: Text(
-          equipo.identificador,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (equipo.nombreVisible != equipo.identificador)
-              Text(equipo.nombreVisible),
-            for (final detalle in detalles)
-              Text(detalle, maxLines: 1, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: 4),
-            Chip(
-              key: ValueKey('equipo_estado_${equipo.id}'),
-              visualDensity: VisualDensity.compact,
-              label: Text(equipo.activo ? 'Activo' : 'Inactivo'),
-              backgroundColor: equipo.activo
-                  ? Colors.green.withValues(alpha: 0.15)
-                  : colorScheme.surfaceContainerHighest,
-              labelStyle: TextStyle(
-                color: equipo.activo
-                    ? Colors.green.shade800
-                    : colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: equipo.activo
+                          ? colorScheme.primaryContainer
+                          : colorScheme.surfaceContainerHighest,
+                      child: Icon(
+                        Icons.computer,
+                        color: equipo.activo
+                            ? colorScheme.onPrimaryContainer
+                            : colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    // El texto usa todo el ancho y se ajusta en varias
+                    // líneas: ningún dato se corta.
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            equipo.identificador,
+                            style: textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          if (equipo.nombreVisible != equipo.identificador)
+                            Text(equipo.nombreVisible, style: secundario),
+                          for (final detalle in detalles)
+                            Text(detalle, style: secundario),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              side: BorderSide.none,
-            ),
-          ],
-        ),
-        isThreeLine: true,
-        trailing: procesando
-            ? const SizedBox(
-                height: 24,
-                width: 24,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : Wrap(
-                spacing: 0,
+              Row(
                 children: [
-                  IconButton(
-                    key: ValueKey('equipo_editar_${equipo.id}'),
-                    tooltip: 'Editar equipo',
-                    onPressed: onEditar,
-                    icon: const Icon(Icons.edit_outlined),
+                  ChipEstadoActivo(
+                    key: ValueKey('equipo_estado_${equipo.id}'),
+                    activo: equipo.activo,
                   ),
-                  IconButton(
-                    key: ValueKey('equipo_cambiar_estado_${equipo.id}'),
+                  const Spacer(),
+                  ControlActivo(
+                    switchKey: ValueKey('equipo_cambiar_estado_${equipo.id}'),
+                    activo: equipo.activo,
+                    cargando: procesando,
                     tooltip: equipo.activo
                         ? 'Dar de baja equipo'
                         : 'Reactivar equipo',
-                    onPressed: onCambiarEstado,
-                    icon: Icon(equipo.activo ? Icons.block : Icons.restore),
+                    // La pantalla decide el nuevo estado y pide confirmación.
+                    onChanged: (_) => onCambiarEstado(),
                   ),
+                  if (!procesando)
+                    BotonEditar(
+                      key: ValueKey('equipo_editar_${equipo.id}'),
+                      tooltip: 'Editar equipo',
+                      onPressed: onEditar,
+                    ),
                 ],
               ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -519,46 +540,6 @@ class _BannerError extends StatelessWidget {
               style: TextStyle(color: colorScheme.onErrorContainer),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EstadoVacio extends StatelessWidget {
-  const _EstadoVacio({
-    super.key,
-    required this.icono,
-    required this.titulo,
-    required this.mensaje,
-    this.accion,
-  });
-
-  final IconData icono;
-  final String titulo;
-  final String mensaje;
-  final Widget? accion;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
-      child: Column(
-        children: [
-          Icon(icono, size: 64, color: Theme.of(context).colorScheme.outline),
-          const SizedBox(height: 16),
-          Text(
-            titulo,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            mensaje,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          if (accion != null) ...[const SizedBox(height: 16), accion!],
         ],
       ),
     );

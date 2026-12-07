@@ -145,7 +145,20 @@ const sinLab = Equipo(
   activo: true,
 );
 
+/// Los filtros secundarios están plegados: se despliegan si hace falta.
+Future<void> abrirFiltros(WidgetTester tester) async {
+  if (find
+      .byKey(const Key('equipos_laboratorio_filtro'))
+      .evaluate()
+      .isNotEmpty) {
+    return;
+  }
+  await tester.tap(find.byKey(const Key('equipos_filtros_toggle')));
+  await tester.pumpAndSettle();
+}
+
 Future<void> elegirLaboratorio(WidgetTester tester, String opcion) async {
+  await abrirFiltros(tester);
   await tester.tap(find.byKey(const Key('equipos_laboratorio_filtro')));
   await tester.pumpAndSettle();
   await tester.tap(find.text(opcion).last);
@@ -218,6 +231,7 @@ void main() {
       );
       final listados = repo.listados;
 
+      await abrirFiltros(tester);
       await tester.tap(find.byKey(const Key('equipos_laboratorio_filtro')));
       await tester.pumpAndSettle();
       expect(find.text('Lab de Cómputo').last, findsOneWidget);
@@ -253,6 +267,7 @@ void main() {
     ) async {
       await pumpPantalla(tester);
 
+      await abrirFiltros(tester);
       await tester.tap(find.byKey(const Key('equipos_laboratorio_filtro')));
       await tester.pumpAndSettle();
 
@@ -304,6 +319,7 @@ void main() {
       expect(repo.ultimaQ, 'PC-001');
       expect(find.text('PC-002'), findsNothing);
 
+      await abrirFiltros(tester);
       await tester.enterText(
         find.byKey(const Key('equipos_ubicacion_field')),
         'Fila A',
@@ -379,6 +395,62 @@ void main() {
         find.byKey(const Key('detalle_equipo_regenerar_qr')),
         findsOneWidget,
       );
+    });
+  });
+
+  group('ListarEquiposScreen - botón Registrar equipo', () {
+    testWidgets('abre el registro y recarga la lista al volver', (
+      tester,
+    ) async {
+      final repo = await pumpPantalla(tester);
+
+      final fab = find.byKey(const Key('registrar_equipo_fab'));
+      expect(fab, findsOneWidget);
+      expect(
+        find.descendant(of: fab, matching: find.text('Registrar equipo')),
+        findsOneWidget,
+      );
+      final listadosAntes = repo.listados;
+
+      await tester.tap(fab);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('registrar_equipo_button')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Registrar equipo'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(repo.listados, greaterThan(listadosAntes));
+      expect(find.byKey(const Key('equipos_lista')), findsOneWidget);
+    });
+
+    testWidgets('los datos de la tarjeta no se recortan', (tester) async {
+      const largo =
+          'Edificio de Docencia 4, planta alta, segundo pasillo a la '
+          'derecha, junto al almacén de redes';
+      await pumpPantalla(
+        tester,
+        equipos: [
+          Equipo(
+            id: 1,
+            identificador: 'PC-001',
+            nombre: 'Equipo de laboratorio',
+            ubicacion: largo,
+            activo: true,
+          ),
+        ],
+      );
+
+      final texto = tester.widget<Text>(find.text('Ubicación: $largo'));
+      expect(texto.maxLines, isNull);
+      expect(texto.overflow, isNot(TextOverflow.ellipsis));
     });
   });
 }

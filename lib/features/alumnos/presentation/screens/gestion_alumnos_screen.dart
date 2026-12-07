@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../dominio/alumno.dart';
+import '../../../../presentacion/widgets/chip_estado_activo.dart';
+import '../../../../presentacion/widgets/control_activo.dart';
+import '../../../../presentacion/widgets/estado_vacio.dart';
 import '../../domain/repositories/alumnos_repository.dart';
 import '../../domain/usecases/cambiar_estado_alumno_usecase.dart';
 import '../../domain/usecases/listar_alumnos_usecase.dart';
@@ -218,14 +221,16 @@ class _GestionAlumnosVistaState extends State<_GestionAlumnosVista> {
     }
 
     if (provider.alumnos.isEmpty) {
-      return Center(
+      final buscando = provider.busqueda.trim().isNotEmpty;
+      return EstadoVacio(
         key: const Key('gestion_alumnos_vacio'),
-        child: const Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'No hay cuentas de alumno que coincidan con la búsqueda.',
-          ),
-        ),
+        icono: buscando ? Icons.search_off : Icons.school_outlined,
+        titulo: buscando
+            ? 'No hay cuentas de alumno que coincidan con la búsqueda.'
+            : 'Aún no hay alumnos registrados',
+        mensaje: buscando
+            ? 'Ajusta la búsqueda para ver más resultados.'
+            : 'Usa el botón «Registrar alumno» para dar de alta el primero.',
       );
     }
 
@@ -234,8 +239,9 @@ class _GestionAlumnosVistaState extends State<_GestionAlumnosVista> {
       child: ListView.separated(
         key: const Key('alumnos_lista'),
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
         itemCount: provider.alumnos.length,
-        separatorBuilder: (_, _) => const Divider(height: 1),
+        separatorBuilder: (_, _) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
           final alumno = provider.alumnos[index];
           return _TileAlumno(
@@ -262,34 +268,48 @@ class _TileAlumno extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      key: Key('alumno_${alumno.matricula}'),
-      leading: Icon(
-        alumno.activo ? Icons.school : Icons.school_outlined,
-        color: alumno.activo ? Colors.deepPurple : Colors.grey,
-      ),
-      title: Text(alumno.nombre),
-      subtitle: Text(
-        '${alumno.matricula} · ${alumno.correoInstitucional}\n'
-        '${alumno.activo ? 'Activa' : 'Desactivada · historial conservado'}',
-      ),
-      isThreeLine: true,
-      trailing: ocupado
-          ? const SizedBox(
-              key: Key('alumno_actualizando'),
-              height: 20,
-              width: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : IconButton(
-              key: Key('alumno_estado_${alumno.matricula}'),
-              tooltip: alumno.activo ? 'Desactivar cuenta' : 'Reactivar cuenta',
-              icon: Icon(
-                alumno.activo ? Icons.person_off : Icons.person_outline,
-                color: alumno.activo ? Colors.redAccent : Colors.green,
-              ),
-              onPressed: alCambiarEstado,
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        key: Key('alumno_${alumno.matricula}'),
+        contentPadding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        leading: CircleAvatar(
+          backgroundColor: alumno.activo
+              ? colorScheme.primaryContainer
+              : colorScheme.surfaceContainerHighest,
+          child: Icon(
+            alumno.activo ? Icons.school : Icons.school_outlined,
+            color: alumno.activo
+                ? colorScheme.onPrimaryContainer
+                : colorScheme.onSurfaceVariant,
+          ),
+        ),
+        title: Text(alumno.nombre),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${alumno.matricula} · ${alumno.correoInstitucional}'),
+            const SizedBox(height: 4),
+            ChipEstadoActivo(
+              activo: alumno.activo,
+              etiquetaActivo: 'Activa',
+              etiquetaInactivo: 'Desactivada · historial conservado',
             ),
+          ],
+        ),
+        isThreeLine: true,
+        trailing: ControlActivo(
+          switchKey: Key('alumno_estado_${alumno.matricula}'),
+          cargandoKey: const Key('alumno_actualizando'),
+          activo: alumno.activo,
+          cargando: ocupado,
+          tooltip: alumno.activo ? 'Desactivar cuenta' : 'Reactivar cuenta',
+          // La pantalla decide el nuevo estado y pide confirmación.
+          onChanged: (_) => alCambiarEstado(),
+        ),
+      ),
     );
   }
 }

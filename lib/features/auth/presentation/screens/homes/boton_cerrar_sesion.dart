@@ -11,16 +11,22 @@ import '../../providers/auth_provider.dart';
 /// [HomeScreen], que observa el `AuthProvider` y limpia la pila de rutas
 /// (`pushNamedAndRemoveUntil('/login')`), cumpliendo el CA de no poder volver
 /// a las pantallas internas con el botón "atrás".
+///
+/// Muestra la etiqueta "Cerrar sesión" junto al icono (no solo el tooltip),
+/// para que la acción se entienda sin mantener presionado.
 class BotonCerrarSesion extends StatelessWidget {
   const BotonCerrarSesion({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      key: const Key('logout_button'),
-      icon: const Icon(Icons.logout),
-      tooltip: 'Cerrar sesión',
-      onPressed: () => confirmarCierre(context),
+    return Tooltip(
+      message: 'Cerrar sesión',
+      child: TextButton.icon(
+        key: const Key('logout_button'),
+        icon: const Icon(Icons.logout),
+        label: const Text('Cerrar sesión'),
+        onPressed: () => confirmarCierre(context),
+      ),
     );
   }
 

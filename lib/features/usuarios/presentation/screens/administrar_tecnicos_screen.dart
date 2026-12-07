@@ -6,6 +6,11 @@ import 'package:provider/provider.dart';
 import '../../../../dominio/filtro_supervision.dart';
 import '../../../../dominio/incidencia.dart';
 import '../../../../dominio/tecnico.dart';
+import '../../../../presentacion/widgets/boton_editar.dart';
+import '../../../../presentacion/widgets/chip_estado_activo.dart';
+import '../../../../presentacion/widgets/control_activo.dart';
+import '../../../../presentacion/widgets/estado_vacio.dart';
+import '../../../../presentacion/widgets/filtro_estado_activo.dart';
 import '../../../incidencias/domain/repositories/supervision_repository.dart';
 import '../../domain/repositories/usuarios_repository.dart';
 import '../../domain/usecases/cambiar_estado_tecnico_usecase.dart';
@@ -13,6 +18,7 @@ import '../../domain/usecases/editar_tecnico_usecase.dart';
 import '../../domain/usecases/listar_tecnicos_usecase.dart';
 import '../providers/administrar_tecnicos_provider.dart';
 import 'editar_tecnico_screen.dart';
+import 'registrar_tecnico_screen.dart';
 
 class AdministrarTecnicosScreen extends StatelessWidget {
   const AdministrarTecnicosScreen({
@@ -131,6 +137,15 @@ class _AdministrarTecnicosViewState extends State<_AdministrarTecnicosView> {
     await context.read<AdministrarTecnicosProvider>().cargar();
   }
 
+  Future<void> _registrar() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const RegistrarTecnicoScreen()),
+    );
+    // Al volver del alta se recarga la lista para incluir la cuenta nueva.
+    if (!mounted) return;
+    await context.read<AdministrarTecnicosProvider>().cargar();
+  }
+
   /// HU-AD-03: `null` si no se pudo saber.
   Future<int?> _enAtencion(Tecnico tecnico) async {
     final contar = widget.contarEnAtencion;
@@ -194,7 +209,13 @@ class _AdministrarTecnicosViewState extends State<_AdministrarTecnicosView> {
     final provider = context.watch<AdministrarTecnicosProvider>();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Administrar soporte')),
+      appBar: AppBar(title: const Text('Administrar técnicos')),
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('registrar_tecnico_fab'),
+        onPressed: _registrar,
+        icon: const Icon(Icons.person_add_alt_1),
+        label: const Text('Registrar técnico'),
+      ),
       body: Column(
         children: [
           Padding(
@@ -225,17 +246,14 @@ class _AdministrarTecnicosViewState extends State<_AdministrarTecnicosView> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Wrap(
-              spacing: 8,
-              children: [
-                for (final filtro in FiltroEstadoTecnicos.values)
-                  ChoiceChip(
-                    key: Key('filtro_tecnicos_${filtro.name}'),
-                    label: Text(filtro.etiqueta),
-                    selected: provider.filtro == filtro,
-                    onSelected: (_) => provider.cambiarFiltro(filtro),
-                  ),
-              ],
+            child: FiltroEstadoActivo(
+              activo: provider.filtro.activo,
+              claveOpcion: (opcion) => Key('filtro_tecnicos_${opcion.name}'),
+              alCambiar: (activo) => provider.cambiarFiltro(
+                FiltroEstadoTecnicos.values.firstWhere(
+                  (filtro) => filtro.activo == activo,
+                ),
+              ),
             ),
           ),
           Expanded(child: _contenido(provider)),
@@ -282,24 +300,26 @@ class _AdministrarTecnicosViewState extends State<_AdministrarTecnicosView> {
     }
 
     if (provider.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            provider.busqueda.isEmpty
-                ? 'Aún no hay técnicos registrados'
-                : 'No se encontraron técnicos',
-            key: const Key('tecnicos_vacio'),
-            textAlign: TextAlign.center,
-          ),
-        ),
+      // Los filtros están siempre a la vista: no hace falta «Limpiar».
+      final hayFiltros =
+          provider.busqueda.isNotEmpty ||
+          provider.filtro != FiltroEstadoTecnicos.todos;
+      return EstadoVacio(
+        key: const Key('tecnicos_vacio'),
+        icono: hayFiltros ? Icons.search_off : Icons.support_agent,
+        titulo: hayFiltros
+            ? 'No hay técnicos que coincidan'
+            : 'Aún no hay técnicos registrados',
+        mensaje: hayFiltros
+            ? 'Ajusta la búsqueda o los filtros para ver más resultados.'
+            : 'Usa el botón «Registrar técnico» para dar de alta el primero.',
       );
     }
 
     return RefreshIndicator(
       onRefresh: provider.cargar,
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
         itemCount: provider.tecnicos.length,
         separatorBuilder: (_, _) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
@@ -356,69 +376,39 @@ class _TecnicoTile extends StatelessWidget {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(tecnico.correo.isEmpty ? 'Sin correo' : tecnico.correo),
+            // El correo no tiene espacios: en vez de partirlo a media
+            // palabra se reduce lo justo para que quepa en una línea.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                tecnico.correo.isEmpty ? 'Sin correo' : tecnico.correo,
+                maxLines: 1,
+                softWrap: false,
+              ),
+            ),
             Text('Usuario: ${tecnico.usuario}'),
             const SizedBox(height: 4),
-            _EstadoChip(activo: tecnico.activo),
+            ChipEstadoActivo(activo: tecnico.activo),
           ],
         ),
         isThreeLine: true,
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (cambiando)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12),
-                child: SizedBox(
-                  key: Key('tecnico_estado_loading'),
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              )
-            else
-              Switch(
-                key: Key('tecnico_switch_${tecnico.id}'),
-                value: tecnico.activo,
-                onChanged: deshabilitado ? null : onCambiarEstado,
-              ),
-            IconButton(
+            ControlActivo(
+              switchKey: Key('tecnico_switch_${tecnico.id}'),
+              cargandoKey: const Key('tecnico_estado_loading'),
+              activo: tecnico.activo,
+              cargando: cambiando,
+              onChanged: deshabilitado ? null : onCambiarEstado,
+            ),
+            BotonEditar(
               key: Key('tecnico_editar_${tecnico.id}'),
               tooltip: 'Editar técnico',
-              icon: const Icon(Icons.edit_outlined),
               onPressed: deshabilitado ? null : onEditar,
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _EstadoChip extends StatelessWidget {
-  const _EstadoChip({required this.activo});
-
-  final bool activo;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: activo
-            ? colorScheme.primaryContainer
-            : colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        activo ? 'Activo' : 'Inactivo',
-        style: TextStyle(
-          fontSize: 12,
-          color: activo
-              ? colorScheme.onPrimaryContainer
-              : colorScheme.onErrorContainer,
         ),
       ),
     );

@@ -32,19 +32,30 @@ class SoporteHome extends StatelessWidget {
             ),
           ],
         ),
-        actions: [
-          IconButton(
-            key: const Key('soporte_escanear_qr'),
-            tooltip: 'Escanear QR del equipo',
-            icon: const Icon(Icons.qr_code_scanner),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const EscanearQrScreen(modoSoporte: true),
-              ),
+        // Cerrar sesión con etiqueta visible, en una franja propia de la
+        // barra para no recortar el título.
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(44),
+          child: Padding(
+            padding: EdgeInsets.only(right: 8, bottom: 4),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: BotonCerrarSesion(),
             ),
           ),
-          const BotonCerrarSesion(),
-        ],
+        ),
+      ),
+      // Acción principal del técnico en sitio: siempre a la vista.
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('soporte_escanear_qr'),
+        tooltip: 'Escanear QR del equipo',
+        icon: const Icon(Icons.qr_code_scanner),
+        label: const Text('Escanear QR'),
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const EscanearQrScreen(modoSoporte: true),
+          ),
+        ),
       ),
       body: RutaProtegida(
         sesion: session,

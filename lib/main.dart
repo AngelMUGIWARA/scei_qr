@@ -234,6 +234,7 @@ class SceiQrApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ambienteApp = ambiente ?? Ambiente.actual;
+    final esquema = ColorScheme.fromSeed(seedColor: Colors.deepPurple);
 
     return MultiProvider(
       providers: [
@@ -323,8 +324,19 @@ class SceiQrApp extends StatelessWidget {
           );
         },
         theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+          colorScheme: esquema,
           useMaterial3: true,
+          // Solo estilo de componentes; la paleta sigue saliendo de la semilla.
+          appBarTheme: AppBarTheme(
+            backgroundColor: esquema.surfaceContainer,
+            centerTitle: false,
+          ),
+          cardTheme: CardThemeData(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          listTileTheme: ListTileThemeData(iconColor: esquema.primary),
         ),
         initialRoute: '/',
         routes: {

@@ -76,6 +76,20 @@ class _Lento extends FakeIncidenciasRepository {
   }
 }
 
+/// Los filtros secundarios están plegados: se despliegan si hace falta.
+Future<void> abrirFiltros(WidgetTester tester) async {
+  final toggle = find.byKey(const Key('incidencias_filtros_toggle'));
+  if (find
+      .byKey(const Key('incidencias_filtro_fechas'))
+      .hitTestable()
+      .evaluate()
+      .isNotEmpty) {
+    return;
+  }
+  await tester.tap(toggle.hitTestable());
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('Incidencia.sePuedeTomar', () {
     for (final (estado, tecnico, esperado) in [
@@ -580,6 +594,7 @@ void main() {
 
   group('Mis incidencias', () {
     Future<void> elegirEstado(WidgetTester tester, String opcion) async {
+      await abrirFiltros(tester);
       await tester.tap(find.byKey(const Key('incidencias_filtro_estado')));
       await tester.pumpAndSettle();
       await tester.tap(find.text(opcion).last);
@@ -587,6 +602,7 @@ void main() {
     }
 
     Future<void> elegirLaboratorio(WidgetTester tester, String opcion) async {
+      await abrirFiltros(tester);
       await tester.tap(
         find.byKey(const Key('incidencias_filtro_laboratorio')).hitTestable(),
       );
