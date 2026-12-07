@@ -56,9 +56,7 @@ Finder _enBarra(Finder finder) =>
 
 void main() {
   group('Menú del administrador', () {
-    testWidgets('agrupa las 10 opciones bajo encabezados fijos', (
-      tester,
-    ) async {
+    testWidgets('agrupa las 8 opciones bajo encabezados fijos', (tester) async {
       await _montar(tester, Rol.administrador, const AdminHome());
 
       // Orden visual de arriba hacia abajo: encabezado y sus opciones.
@@ -66,9 +64,7 @@ void main() {
         'Personas',
         'Administrar técnicos',
         'Gestionar alumnos',
-        'Registrar técnico',
         'Equipos',
-        'Registrar equipo',
         'Administrar equipos',
         'Gestionar códigos QR',
         'Seguimiento',
