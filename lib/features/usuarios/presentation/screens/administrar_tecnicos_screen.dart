@@ -194,7 +194,7 @@ class _AdministrarTecnicosViewState extends State<_AdministrarTecnicosView> {
     final provider = context.watch<AdministrarTecnicosProvider>();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Administrar soporte')),
+      appBar: AppBar(title: const Text('Administrar técnicos')),
       body: Column(
         children: [
           Padding(

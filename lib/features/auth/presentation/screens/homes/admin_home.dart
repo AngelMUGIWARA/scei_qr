@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../../../dominio/permiso.dart';
 import '../../../../../dominio/sesion.dart';
 import '../../../../../presentacion/acceso/menu_por_rol.dart';
+import '../../../../../presentacion/widgets/tarjeta_usuario.dart';
 import '../../../../alumnos/presentation/screens/gestion_alumnos_screen.dart';
 import '../../../../equipos/presentation/screens/gestionar_codigos_qr_screen.dart';
 import '../../../../equipos/presentation/screens/listar_equipos_screen.dart';
@@ -25,7 +26,33 @@ class AdminHome extends StatelessWidget {
   Widget build(BuildContext context) {
     final Sesion session = context.watch<AuthProvider>().session!;
 
+    // Secciones fijas del menú; los permisos de cada opción no cambian.
+    const personas = 'Personas';
+    const equipos = 'Equipos';
+    const seguimiento = 'Seguimiento';
+    const reportes = 'Reportes';
+
     final opciones = <OpcionMenu>[
+      OpcionMenu(
+        titulo: 'Administrar técnicos',
+        permiso: Permiso.administrarSoporte,
+        icono: Icons.support_agent,
+        alSeleccionar: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const AdministrarTecnicosScreen(),
+          ),
+        ),
+        seccion: personas,
+      ),
+      OpcionMenu(
+        titulo: 'Gestionar alumnos',
+        permiso: Permiso.gestionarAlumnos,
+        icono: Icons.school,
+        alSeleccionar: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const GestionAlumnosScreen()),
+        ),
+        seccion: personas,
+      ),
       OpcionMenu(
         titulo: 'Registrar técnico',
         permiso: Permiso.administrarSoporte,
@@ -35,24 +62,7 @@ class AdminHome extends StatelessWidget {
             builder: (_) => const RegistrarTecnicoScreen(),
           ),
         ),
-      ),
-      OpcionMenu(
-        titulo: 'Administrar soporte',
-        permiso: Permiso.administrarSoporte,
-        icono: Icons.support_agent,
-        alSeleccionar: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => const AdministrarTecnicosScreen(),
-          ),
-        ),
-      ),
-      OpcionMenu(
-        titulo: 'Gestionar alumnos',
-        permiso: Permiso.gestionarAlumnos,
-        icono: Icons.school,
-        alSeleccionar: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const GestionAlumnosScreen()),
-        ),
+        seccion: personas,
       ),
       OpcionMenu(
         titulo: 'Registrar equipo',
@@ -63,6 +73,7 @@ class AdminHome extends StatelessWidget {
             builder: (_) => const RegistrarEquipoScreen(),
           ),
         ),
+        seccion: equipos,
       ),
       OpcionMenu(
         titulo: 'Administrar equipos',
@@ -71,6 +82,7 @@ class AdminHome extends StatelessWidget {
         alSeleccionar: () => Navigator.of(context).push(
           MaterialPageRoute<void>(builder: (_) => const ListarEquiposScreen()),
         ),
+        seccion: equipos,
       ),
       OpcionMenu(
         titulo: 'Gestionar códigos QR',
@@ -81,6 +93,7 @@ class AdminHome extends StatelessWidget {
             builder: (_) => const GestionarCodigosQrScreen(),
           ),
         ),
+        seccion: equipos,
       ),
       OpcionMenu(
         titulo: 'Consultar historial de uso',
@@ -88,6 +101,7 @@ class AdminHome extends StatelessWidget {
         icono: Icons.history,
         alSeleccionar: () =>
             Navigator.of(context).push(HistorialUsoScreen.ruta()),
+        seccion: seguimiento,
       ),
       OpcionMenu(
         titulo: 'Supervisar incidencias',
@@ -95,6 +109,7 @@ class AdminHome extends StatelessWidget {
         icono: Icons.report_problem,
         alSeleccionar: () =>
             Navigator.of(context).push(SupervisionIncidenciasScreen.ruta()),
+        seccion: seguimiento,
       ),
       OpcionMenu(
         titulo: 'Consultar estadísticas',
@@ -102,6 +117,7 @@ class AdminHome extends StatelessWidget {
         icono: Icons.bar_chart,
         alSeleccionar: () =>
             Navigator.of(context).push(EstadisticasScreen.ruta()),
+        seccion: reportes,
       ),
       OpcionMenu(
         titulo: 'Exportar reportes',
@@ -109,38 +125,23 @@ class AdminHome extends StatelessWidget {
         icono: Icons.download,
         alSeleccionar: () =>
             Navigator.of(context).push(ExportarReportesScreen.ruta()),
+        seccion: reportes,
       ),
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Panel de administración'),
-        actions: [
-          const BotonCerrarSesion(),
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Center(child: Text(session.nombreCompleto)),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Panel de administración')),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Card(
-              child: ListTile(
-                leading: const Icon(Icons.admin_panel_settings),
-                title: Text(session.nombreCompleto),
-                subtitle: Text('${session.rol.etiqueta} · ${session.username}'),
-              ),
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Text(
-              'Menú de gestión',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: TarjetaUsuario(
+              nombre: session.nombreCompleto,
+              rol: session.rol.etiqueta,
+              usuario: session.username,
+              icono: Icons.admin_panel_settings,
+              accion: const BotonCerrarSesion(),
             ),
           ),
           Expanded(
