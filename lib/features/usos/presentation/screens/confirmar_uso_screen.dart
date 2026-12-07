@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -10,6 +12,11 @@ import '../../../usos/domain/usecases/registrar_uso_usecase.dart';
 import '../providers/registrar_uso_provider.dart';
 import '../providers/sincronizacion_usos_provider.dart';
 
+/// HU-AL-03: registra el uso del equipo en cuanto se abre. La confirmación
+/// del alumno ya se dio en "Equipo identificado" (`EscanearQrScreen`).
+///
+/// Al terminar ("Listo", "Entendido" o "Volver") regresa al inicio, donde se
+/// ve el uso activo (HU-AL-04).
 class ConfirmarUsoScreen extends StatelessWidget {
   const ConfirmarUsoScreen({
     super.key,
@@ -34,13 +41,17 @@ class ConfirmarUsoScreen extends StatelessWidget {
               sesionDeAlumno(context.read<AuthProvider>()),
             );
         final sincronizacion = context.read<SincronizacionUsosProvider?>();
-        return RegistrarUsoProvider(
+        final provider = RegistrarUsoProvider(
           registrarUsoUseCase: useCase,
           equipo: equipo,
           qrToken: qrToken,
           alCambiarCola: sincronizacion?.colaCambiada,
           resultados: sincronizacion?.resultados,
         );
+        // Pasa a "registrando" antes de su primer await: la pantalla nunca
+        // muestra el estado "confirmando".
+        unawaited(provider.confirmar());
+        return provider;
       },
       child: const _ConfirmarUsoBody(),
     );
@@ -68,13 +79,6 @@ class _ConfirmarUsoBody extends StatelessWidget {
   Widget _contenido(BuildContext context, RegistrarUsoProvider provider) {
     switch (provider.status) {
       case RegistroUsoStatus.confirmando:
-        return _Confirmar(
-          key: const Key('confirmar_uso_confirmando'),
-          equipo: provider.equipo,
-          onConfirmar: provider.confirmar,
-          onCancelar: () => Navigator.of(context).pop(),
-        );
-
       case RegistroUsoStatus.registrando:
         return const Center(
           key: Key('confirmar_uso_registrando'),
@@ -93,7 +97,7 @@ class _ConfirmarUsoBody extends StatelessWidget {
           key: const Key('confirmar_uso_registrado'),
           equipo: provider.equipo,
           inicio: provider.uso?.inicio,
-          onListo: () => Navigator.of(context).pop(),
+          onListo: () => _volverAlInicio(context),
         );
 
       case RegistroUsoStatus.pendiente:
@@ -101,7 +105,7 @@ class _ConfirmarUsoBody extends StatelessWidget {
           key: const Key('confirmar_uso_pendiente'),
           equipo: provider.equipo,
           onReintentar: provider.reintentar,
-          onEntendido: () => Navigator.of(context).pop(),
+          onEntendido: () => _volverAlInicio(context),
         );
 
       case RegistroUsoStatus.error:
@@ -110,62 +114,14 @@ class _ConfirmarUsoBody extends StatelessWidget {
           mensaje: provider.error ?? 'No se pudo registrar el uso.',
           reintentable: provider.reintentable,
           onReintentar: provider.reintentar,
-          onVolver: () => Navigator.of(context).pop(),
+          onVolver: () => _volverAlInicio(context),
         );
     }
   }
-}
 
-class _Confirmar extends StatelessWidget {
-  const _Confirmar({
-    super.key,
-    required this.equipo,
-    required this.onConfirmar,
-    required this.onCancelar,
-  });
-
-  final Equipo equipo;
-  final Future<void> Function() onConfirmar;
-  final VoidCallback onCancelar;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.check_circle, color: Colors.green, size: 72),
-            const SizedBox(height: 16),
-            Text(
-              'Equipo identificado',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 16),
-            _TarjetaEquipo(equipo: equipo),
-            const SizedBox(height: 16),
-            const Text(
-              'Se registrará tu uso con la fecha y hora actual.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              key: const Key('confirmar_uso_confirmar'),
-              onPressed: () => onConfirmar(),
-              icon: const Icon(Icons.check),
-              label: const Text('Confirmar uso'),
-            ),
-            const SizedBox(height: 8),
-            TextButton(
-              key: const Key('confirmar_uso_cancelar'),
-              onPressed: onCancelar,
-              child: const Text('Cancelar'),
-            ),
-          ],
-        ),
-      ),
-    );
+  /// El inicio es la primera ruta: ahí se ve el uso activo (HU-AL-04).
+  void _volverAlInicio(BuildContext context) {
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 }
 

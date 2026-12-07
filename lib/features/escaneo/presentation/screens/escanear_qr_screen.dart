@@ -26,6 +26,8 @@ typedef CamaraBuilder = Widget Function(
 /// contra el backend y muestra el equipo identificado (o el error con
 /// opción de reintentar).
 ///
+/// En modo alumno, "Confirmar uso" es la única confirmación (HU-AL-03): abre
+/// [ConfirmarUsoScreen], que registra al abrirse, reemplazando esta pantalla.
 /// [modoReporte]: cuando es `true`, el botón "Confirmar" navega a
 /// [ReportarIncidenciaScreen] en lugar de [ConfirmarUsoScreen] (HU-AL-06).
 /// [modoSoporte]: soporte confirma el equipo y ve sus incidencias abiertas
@@ -173,7 +175,9 @@ class _EscanearQrBody extends StatelessWidget {
                   .push(ReportarIncidenciaScreen.ruta(provider.equipo!));
               return;
             }
-            Navigator.of(context).push(
+            // HU-AL-03: este botón es la única confirmación. El escaneo sale
+            // de la pila para que al terminar se vuelva al inicio.
+            Navigator.of(context).pushReplacement(
               MaterialPageRoute<void>(
                 builder: (_) => ConfirmarUsoScreen(
                   equipo: provider.equipo!,
@@ -399,6 +403,14 @@ class _EquipoEncontrado extends StatelessWidget {
                 ),
               ),
             ),
+            if (!modoReporte && !modoSoporte) ...[
+              const SizedBox(height: 16),
+              const Text(
+                'Se registrará tu uso con la fecha y hora actual.',
+                key: Key('escaneo_aviso_registro'),
+                textAlign: TextAlign.center,
+              ),
+            ],
             const SizedBox(height: 24),
             FilledButton.icon(
               // HU-AL-06: clave propia en modo reporte para no reutilizar
