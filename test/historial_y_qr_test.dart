@@ -138,6 +138,20 @@ class _Permiso implements PermisoCamara {
   Future<bool> abrirAjustes() async => true;
 }
 
+/// Los filtros secundarios están plegados: se despliegan si hace falta.
+Future<void> abrirFiltros(WidgetTester tester) async {
+  final toggle = find.byKey(const Key('incidencias_filtros_toggle'));
+  if (find
+      .byKey(const Key('incidencias_filtro_fechas'))
+      .hitTestable()
+      .evaluate()
+      .isNotEmpty) {
+    return;
+  }
+  await tester.tap(toggle.hitTestable());
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('FiltroIncidencias — HU-ST-07', () {
     test('la búsqueda se recorta y vacía es sin búsqueda', () {
@@ -502,6 +516,7 @@ void main() {
         find.byKey(const Key('incidencias_filtro_estado')).hitTestable(),
         findsNothing,
       );
+      await abrirFiltros(tester);
       expect(find.textContaining('Resueltas: '), findsOneWidget);
     });
 

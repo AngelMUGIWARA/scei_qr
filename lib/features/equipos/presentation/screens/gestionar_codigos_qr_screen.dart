@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/printing/impresion_service.dart';
 import '../../../../dominio/equipo.dart';
+import '../../../../presentacion/widgets/estado_vacio.dart';
 import '../../domain/repositories/equipos_repository.dart';
 import '../../domain/usecases/descargar_etiqueta_qr_usecase.dart';
 import '../../domain/usecases/descargar_etiquetas_lote_usecase.dart';
@@ -133,7 +134,7 @@ class _GestionCodigosQrViewState extends State<_GestionCodigosQrView> {
     }
 
     if (provider.error != null && provider.equipos.isEmpty) {
-      return _EstadoVacio(
+      return EstadoVacio(
         key: const Key('etiquetas_error'),
         icono: Icons.cloud_off,
         titulo: 'No se pudieron cargar los equipos',
@@ -147,7 +148,7 @@ class _GestionCodigosQrViewState extends State<_GestionCodigosQrView> {
     }
 
     if (provider.equipos.isEmpty) {
-      return _EstadoVacio(
+      return EstadoVacio(
         key: const Key('etiquetas_vacio'),
         icono: Icons.print_disabled,
         titulo: 'No hay equipos para etiquetar',
@@ -400,48 +401,5 @@ class _AccionesLote extends StatelessWidget {
         ),
       );
     provider.limpiarMensajes();
-  }
-}
-
-class _EstadoVacio extends StatelessWidget {
-  const _EstadoVacio({
-    super.key,
-    required this.icono,
-    required this.titulo,
-    required this.mensaje,
-    this.accion,
-  });
-
-  final IconData icono;
-  final String titulo;
-  final String mensaje;
-  final Widget? accion;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icono, size: 64, color: Theme.of(context).colorScheme.outline),
-            const SizedBox(height: 16),
-            Text(
-              titulo,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              mensaje,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            if (accion != null) ...[const SizedBox(height: 16), accion!],
-          ],
-        ),
-      ),
-    );
   }
 }

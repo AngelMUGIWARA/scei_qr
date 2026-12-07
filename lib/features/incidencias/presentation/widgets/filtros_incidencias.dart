@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../../../../dominio/filtro_incidencias.dart';
 import '../../../../dominio/incidencia.dart';
+import '../../../../presentacion/widgets/panel_filtros.dart';
 import '../providers/incidencias_soporte_provider.dart';
 
 /// Elige un rango de días; `null` si se cancela.
@@ -45,6 +46,11 @@ class FiltrosIncidencias extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final filtro = provider.filtro;
+    final activos = [
+      filtro.estado,
+      filtro.laboratorio,
+      filtro.desde ?? filtro.hasta,
+    ].where((valor) => valor != null).length;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Column(
@@ -55,41 +61,52 @@ class FiltrosIncidencias extends StatelessWidget {
               key: ValueKey(filtro.busqueda),
               provider: provider,
             ),
-          Row(
-            children: [
-              // Mis incidencias son las abiertas y el historial las
-              // resueltas: el estado ya está dado.
-              if (filtro.seccion == SeccionIncidencias.todas) ...[
-                Expanded(
-                  child: _Selector<EstadoIncidencia>(
-                    llave: 'incidencias_filtro_estado',
-                    etiqueta: 'Estado',
-                    valor: filtro.estado,
-                    opciones: EstadoIncidencia.values,
-                    texto: (estado) => estado.etiqueta,
-                    alCambiar: (estado) =>
-                        provider.filtrar(filtro.conEstado(estado)),
-                  ),
+          PanelFiltros(
+            botonKey: const Key('incidencias_filtros_toggle'),
+            activos: activos,
+            acciones: [
+              if (!filtro.vacio)
+                TextButton(
+                  key: const Key('incidencias_limpiar_filtros'),
+                  onPressed: provider.limpiarFiltros,
+                  child: const Text('Limpiar'),
                 ),
-                const SizedBox(width: 8),
-              ],
-              Expanded(
-                child: _Selector<String>(
-                  llave: 'incidencias_filtro_laboratorio',
-                  etiqueta: 'Laboratorio',
-                  valor: filtro.laboratorio,
-                  opciones: provider.laboratorios,
-                  texto: (laboratorio) => laboratorio,
-                  alCambiar: (laboratorio) =>
-                      provider.filtrar(filtro.conLaboratorio(laboratorio)),
-                ),
-              ),
             ],
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: Align(
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    // Mis incidencias son las abiertas y el historial las
+                    // resueltas: el estado ya está dado.
+                    if (filtro.seccion == SeccionIncidencias.todas) ...[
+                      Expanded(
+                        child: _Selector<EstadoIncidencia>(
+                          llave: 'incidencias_filtro_estado',
+                          etiqueta: 'Estado',
+                          valor: filtro.estado,
+                          opciones: EstadoIncidencia.values,
+                          texto: (estado) => estado.etiqueta,
+                          alCambiar: (estado) =>
+                              provider.filtrar(filtro.conEstado(estado)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(
+                      child: _Selector<String>(
+                        llave: 'incidencias_filtro_laboratorio',
+                        etiqueta: 'Laboratorio',
+                        valor: filtro.laboratorio,
+                        opciones: provider.laboratorios,
+                        texto: (laboratorio) => laboratorio,
+                        alCambiar: (laboratorio) => provider.filtrar(
+                          filtro.conLaboratorio(laboratorio),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
                     key: const Key('incidencias_filtro_fechas'),
@@ -102,14 +119,8 @@ class FiltrosIncidencias extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
-              if (!filtro.vacio)
-                TextButton(
-                  key: const Key('incidencias_limpiar_filtros'),
-                  onPressed: provider.limpiarFiltros,
-                  child: const Text('Limpiar'),
-                ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

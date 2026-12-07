@@ -145,7 +145,20 @@ const sinLab = Equipo(
   activo: true,
 );
 
+/// Los filtros secundarios están plegados: se despliegan si hace falta.
+Future<void> abrirFiltros(WidgetTester tester) async {
+  if (find
+      .byKey(const Key('equipos_laboratorio_filtro'))
+      .evaluate()
+      .isNotEmpty) {
+    return;
+  }
+  await tester.tap(find.byKey(const Key('equipos_filtros_toggle')));
+  await tester.pumpAndSettle();
+}
+
 Future<void> elegirLaboratorio(WidgetTester tester, String opcion) async {
+  await abrirFiltros(tester);
   await tester.tap(find.byKey(const Key('equipos_laboratorio_filtro')));
   await tester.pumpAndSettle();
   await tester.tap(find.text(opcion).last);
@@ -218,6 +231,7 @@ void main() {
       );
       final listados = repo.listados;
 
+      await abrirFiltros(tester);
       await tester.tap(find.byKey(const Key('equipos_laboratorio_filtro')));
       await tester.pumpAndSettle();
       expect(find.text('Lab de Cómputo').last, findsOneWidget);
@@ -253,6 +267,7 @@ void main() {
     ) async {
       await pumpPantalla(tester);
 
+      await abrirFiltros(tester);
       await tester.tap(find.byKey(const Key('equipos_laboratorio_filtro')));
       await tester.pumpAndSettle();
 
@@ -304,6 +319,7 @@ void main() {
       expect(repo.ultimaQ, 'PC-001');
       expect(find.text('PC-002'), findsNothing);
 
+      await abrirFiltros(tester);
       await tester.enterText(
         find.byKey(const Key('equipos_ubicacion_field')),
         'Fila A',

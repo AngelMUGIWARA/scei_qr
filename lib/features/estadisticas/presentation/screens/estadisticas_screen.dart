@@ -5,6 +5,7 @@ import '../../../../dominio/estadisticas.dart';
 import '../../../../dominio/periodo_estadisticas.dart';
 import '../../../../dominio/permiso.dart';
 import '../../../../presentacion/acceso/ruta_protegida.dart';
+import '../../../../presentacion/widgets/estado_vacio.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../incidencias/presentation/widgets/filtros_incidencias.dart'
     show SelectorRango, elegirRango;
@@ -231,7 +232,7 @@ class _Contenido extends StatelessWidget {
         ),
         const _Titulo('Incidencias por laboratorio'),
         if (porLaboratorio.isEmpty)
-          const _SinDatos('Sin incidencias en este periodo')
+          const EstadoVacio.enLinea('Sin incidencias en este periodo')
         else ...[
           const _Leyenda(),
           for (final (i, fila) in porLaboratorio.indexed)
@@ -243,7 +244,7 @@ class _Contenido extends StatelessWidget {
         ],
         const _Titulo('Equipos con más incidencias'),
         if (datos.equiposConMasIncidencias.isEmpty)
-          const _SinDatos('Sin incidencias en este periodo')
+          const EstadoVacio.enLinea('Sin incidencias en este periodo')
         else
           for (final (i, fila) in datos.equiposConMasIncidencias.indexed)
             _FilaEquipo(
@@ -254,7 +255,7 @@ class _Contenido extends StatelessWidget {
             ),
         const _Titulo('Equipos más usados'),
         if (datos.equiposMasUsados.isEmpty)
-          const _SinDatos('Sin usos en este periodo')
+          const EstadoVacio.enLinea('Sin usos en este periodo')
         else
           for (final (i, fila) in datos.equiposMasUsados.indexed)
             _FilaEquipo(
@@ -269,6 +270,9 @@ class _Contenido extends StatelessWidget {
     );
   }
 }
+
+/// Alto de una tarjeta con título de dos líneas y detalle.
+const double _altoTarjeta = 140;
 
 String _cuenta(int cantidad, String singular, String plural) =>
     '$cantidad ${cantidad == 1 ? singular : plural}';
@@ -295,8 +299,11 @@ class _Tarjeta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    return SizedBox(
-      width: 160,
+    // Altura mínima común: un título de dos líneas o un detalle no hacen
+    // que una tarjeta sobresalga de las demás. Si el texto crece, crece.
+    return ConstrainedBox(
+      constraints: const BoxConstraints.tightFor(width: 160)
+          .copyWith(minHeight: _altoTarjeta),
       child: Card(
         key: ValueKey('estadisticas_tarjeta_$clave'),
         margin: EdgeInsets.zero,
@@ -333,18 +340,6 @@ class _Titulo extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 24, bottom: 8),
     child: Text(texto, style: Theme.of(context).textTheme.titleMedium),
-  );
-}
-
-class _SinDatos extends StatelessWidget {
-  const _SinDatos(this.texto);
-
-  final String texto;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    texto,
-    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
   );
 }
 
@@ -463,8 +458,8 @@ class _BarraLaboratorio extends StatelessWidget {
                 ),
               ),
               Text(
-                '${conteo.total} · ${conteo.pendientes} / '
-                '${conteo.enAtencion} / ${conteo.resueltas}',
+                '${conteo.total} en total',
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ],
           ),
@@ -477,7 +472,10 @@ class _BarraLaboratorio extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4),
                 child: SizedBox(
                   height: 16,
+                  // stretch: un ColoredBox sin hijo toma el alto mínimo que
+                  // le dejan; centrado, quedaba en 0 y la barra no se veía.
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (final (valor, color) in partes)
                         if (valor > 0)
@@ -489,6 +487,17 @@ class _BarraLaboratorio extends StatelessWidget {
                   ),
                 ),
               ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            [
+              _cuenta(conteo.pendientes, 'pendiente', 'pendientes'),
+              '${conteo.enAtencion} en atención',
+              _cuenta(conteo.resueltas, 'resuelta', 'resueltas'),
+            ].join(' · '),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
         ],

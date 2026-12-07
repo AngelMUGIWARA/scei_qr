@@ -6,8 +6,11 @@ import 'package:provider/provider.dart';
 import '../../../../dominio/filtro_supervision.dart';
 import '../../../../dominio/incidencia.dart';
 import '../../../../dominio/tecnico.dart';
+import '../../../../presentacion/widgets/boton_editar.dart';
 import '../../../../presentacion/widgets/chip_estado_activo.dart';
 import '../../../../presentacion/widgets/control_activo.dart';
+import '../../../../presentacion/widgets/estado_vacio.dart';
+import '../../../../presentacion/widgets/filtro_estado_activo.dart';
 import '../../../incidencias/domain/repositories/supervision_repository.dart';
 import '../../domain/repositories/usuarios_repository.dart';
 import '../../domain/usecases/cambiar_estado_tecnico_usecase.dart';
@@ -243,17 +246,14 @@ class _AdministrarTecnicosViewState extends State<_AdministrarTecnicosView> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Wrap(
-              spacing: 8,
-              children: [
-                for (final filtro in FiltroEstadoTecnicos.values)
-                  ChoiceChip(
-                    key: Key('filtro_tecnicos_${filtro.name}'),
-                    label: Text(filtro.etiqueta),
-                    selected: provider.filtro == filtro,
-                    onSelected: (_) => provider.cambiarFiltro(filtro),
-                  ),
-              ],
+            child: FiltroEstadoActivo(
+              activo: provider.filtro.activo,
+              claveOpcion: (opcion) => Key('filtro_tecnicos_${opcion.name}'),
+              alCambiar: (activo) => provider.cambiarFiltro(
+                FiltroEstadoTecnicos.values.firstWhere(
+                  (filtro) => filtro.activo == activo,
+                ),
+              ),
             ),
           ),
           Expanded(child: _contenido(provider)),
@@ -300,17 +300,19 @@ class _AdministrarTecnicosViewState extends State<_AdministrarTecnicosView> {
     }
 
     if (provider.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            provider.busqueda.isEmpty
-                ? 'Aún no hay técnicos registrados'
-                : 'No se encontraron técnicos',
-            key: const Key('tecnicos_vacio'),
-            textAlign: TextAlign.center,
-          ),
-        ),
+      // Los filtros están siempre a la vista: no hace falta «Limpiar».
+      final hayFiltros =
+          provider.busqueda.isNotEmpty ||
+          provider.filtro != FiltroEstadoTecnicos.todos;
+      return EstadoVacio(
+        key: const Key('tecnicos_vacio'),
+        icono: hayFiltros ? Icons.search_off : Icons.support_agent,
+        titulo: hayFiltros
+            ? 'No hay técnicos que coincidan'
+            : 'Aún no hay técnicos registrados',
+        mensaje: hayFiltros
+            ? 'Ajusta la búsqueda o los filtros para ver más resultados.'
+            : 'Usa el botón «Registrar técnico» para dar de alta el primero.',
       );
     }
 
@@ -401,10 +403,9 @@ class _TecnicoTile extends StatelessWidget {
               cargando: cambiando,
               onChanged: deshabilitado ? null : onCambiarEstado,
             ),
-            IconButton(
+            BotonEditar(
               key: Key('tecnico_editar_${tecnico.id}'),
               tooltip: 'Editar técnico',
-              icon: const Icon(Icons.edit_outlined),
               onPressed: deshabilitado ? null : onEditar,
             ),
           ],
