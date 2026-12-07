@@ -44,5 +44,11 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
+# Firma de release: nunca subir el keystore ni sus credenciales
+/keystores/
+*.jks
+*.keystore
+key.properties
+
 # Widget Preview related
 .widget_preview/
