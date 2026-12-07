@@ -19,9 +19,8 @@ class Ambiente {
     required this.color,
   });
 
-  /// PENDIENTE: URL HTTPS del servidor de producción, aún no definido.
-  /// Sustituir cuando se tenga el dominio real.
-  static const String apiBaseProdPendiente = 'https://pendiente.example/api/v1';
+  /// URL HTTPS del servidor de producción (EC2 + Caddy + DuckDNS).
+  static const String apiBaseProd = 'https://scei-qr.duckdns.org/api/v1';
 
   /// Desarrollo: backend local alcanzado con `adb reverse` (ver README).
   static const Ambiente dev = Ambiente._(
@@ -35,7 +34,7 @@ class Ambiente {
   /// Producción: solo HTTPS, sin banner ni logs verbosos.
   static const Ambiente prod = Ambiente._(
     nombre: 'prod',
-    apiBase: apiBaseProdPendiente,
+    apiBase: apiBaseProd,
     logsVerbosos: false,
     mostrarBanner: false,
     color: Colors.green,
