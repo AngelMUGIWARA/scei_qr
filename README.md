@@ -41,6 +41,20 @@ firebase login
 firebase apps:sdkconfig ANDROID 1:239575527898:android:9f8e6c93b009880ebc90e3 --project sceiqr -o android/app/google-services.json
 ```
 
+Para comprobar que el APK release quedó bien armado (firma, URL de producción y
+configuración de Firebase) antes de distribuirlo:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tool/verificar_apk.ps1
+```
+
+El script revisa `build/app/outputs/flutter-apk/app-release.apk`; si el APK está
+en otra ruta, se la puedes pasar con `-Apk`.
+
+**Un teléfono por cuenta:** el backend guarda un solo token por usuario. Si
+varios técnicos comparten la cuenta `soporte`, solo el último que inicie sesión
+recibe las notificaciones. Cada técnico debe tener su propia cuenta `SOPORTE`.
+
 ### Configurar el túnel
 
 Con el emulador o el teléfono conectado, ejecutar desde la raíz del proyecto:
